@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 
 echo [upgrade] launching venv
-call venv\Scripts\activate.bat
+call ./venv/Scripts/activate
 if errorlevel 1 (
     echo [upgrade] ERROR: could not activate venv
     exit /b 1
