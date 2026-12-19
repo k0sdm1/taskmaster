@@ -414,6 +414,213 @@ def kanban_sortable():
     return render_template("kanban-sortable.html", context=context)
 
 
+API_V1_DOCUMENT = {
+    "name": "TaskMaster API",
+    "version": "1",
+    "description": (
+        "REST API for TaskMaster, a kanban task board. Create boards and tasks, "
+        "move tasks between columns, positions and boards. All endpoints live under "
+        "/api/v1/ and exchange JSON."
+    ),
+    "authentication": {
+        "scheme": "bearer token in the 'Authorization' header",
+        "header_format": "Authorization: Bearer <token>",
+        "obtain_token": (
+            "Log in to the web UI and create a personal token at /tokens/ "
+            "(the secret is shown exactly once). Admins can create tokens for any "
+            "user via the admin panel or POST /api/v1/admin/tokens/create/."
+        ),
+        "notes": (
+            "A token acts as its owning user. 'auth': 'user' means any valid token; "
+            "'admin' means a token owned by an admin user; 'none' means no authentication. "
+            "Invalid or revoked tokens are rejected with 401."
+        ),
+    },
+    "task_statuses": COLUMN_STATUSES,
+    "placement": {
+        "description": (
+            "Where a task goes inside its column. Provide at most one of the keys "
+            "below; omit all of them to place the task at the end of the column."
+        ),
+        "keys": {
+            "index": "integer, 0 = first position in the column",
+            "before_code": "code of the task the new position goes before",
+            "after_code": "code of the task the new position goes after",
+        },
+    },
+    "error_format": {
+        "shape": {"status": "error", "error": True, "message": "<reason>"},
+        "note": "Non-2xx responses use this JSON shape.",
+    },
+    "typical_agent_workflow": [
+        "POST /api/v1/tasks/create/ with status 'backlog' (or another column) to open a task",
+        "POST /api/v1/tasks/move/ with status 'in-progress' when the job starts",
+        "POST /api/v1/tasks/move/ with status 'done' when the job finishes",
+    ],
+    "endpoints": [
+        {
+            "name": "api_index",
+            "method": "GET",
+            "path": "/api/v1/",
+            "auth": "none",
+            "description": "This document. Open endpoint describing everything the API can do.",
+        },
+        {
+            "name": "api_check_username_exist",
+            "method": "GET",
+            "path": "/api/v1/users/login/check-exist/",
+            "auth": "none",
+            "description": "Check whether a username is already taken.",
+            "parameters": [
+                {"name": "username", "in": "query", "type": "string", "required": True},
+            ],
+            "returns": {"user_exists": "boolean"},
+        },
+        {
+            "name": "api_create_task",
+            "method": "POST",
+            "path": "/api/v1/tasks/create/",
+            "auth": "user",
+            "description": "Create a task. The task code is generated automatically (board prefix or 'TM').",
+            "parameters": [
+                {"name": "name", "in": "body", "type": "string", "required": True},
+                {"name": "description", "in": "body", "type": "string", "required": False},
+                {
+                    "name": "status",
+                    "in": "body",
+                    "type": "string",
+                    "required": False,
+                    "default": "backlog",
+                    "description": "one of task_statuses",
+                },
+                {"name": "board_id", "in": "body", "type": "int|null", "required": False},
+            ],
+            "placement_keys_supported": True,
+            "returns": {"task": "task object with code, name, description, status, position, board, created_by, assigned_to"},
+        },
+        {
+            "name": "api_create_board",
+            "method": "POST",
+            "path": "/api/v1/boards/create/",
+            "auth": "user",
+            "description": "Create a board. Task codes on the board get '<prefix>-<n>' codes (prefix defaults to 'TM').",
+            "parameters": [
+                {"name": "name", "in": "body", "type": "string", "required": True},
+                {"name": "prefix", "in": "body", "type": "string", "required": False},
+            ],
+            "returns": {"board": {"id": "int", "name": "string", "prefix": "string|null"}},
+        },
+        {
+            "name": "api_move_task",
+            "method": "POST",
+            "path": "/api/v1/tasks/move/",
+            "auth": "user",
+            "description": (
+                "Move an existing task: change its column (status), board, and/or position. "
+                "This is the endpoint for progressing tasks through the workflow."
+            ),
+            "parameters": [
+                {"name": "code", "in": "body", "type": "string", "required": True, "description": "task code, e.g. 'TM-12'"},
+                {"name": "status", "in": "body", "type": "string", "required": False, "description": "one of task_statuses"},
+                {"name": "board_id", "in": "body", "type": "int|null", "required": False},
+            ],
+            "placement_keys_supported": True,
+            "returns": {"task": "task object"},
+        },
+        {
+            "name": "api_place_task",
+            "method": "POST",
+            "path": "/api/v1/tasks/place/",
+            "auth": "user",
+            "description": "Reorder an existing task within its current column without changing status or board.",
+            "parameters": [
+                {"name": "code", "in": "body", "type": "string", "required": True},
+            ],
+            "placement_keys_supported": True,
+            "returns": {"task": "task object"},
+        },
+        {
+            "name": "api_update_task",
+            "method": "POST",
+            "path": "/api/v1/tasks/update/",
+            "auth": "user",
+            "description": (
+                "Legacy endpoint used by the web UI drag-and-drop; it expects raw neighbour "
+                "codes and positions. API clients should use /api/v1/tasks/move/ instead."
+            ),
+            "parameters": [
+                {"name": "code", "in": "body", "type": "string", "required": True},
+                {"name": "previous_task_position", "in": "body", "type": "int", "required": False},
+                {"name": "next_task_position", "in": "body", "type": "int", "required": False},
+                {"name": "dragged_prev_task_code", "in": "body", "type": "string", "required": False},
+                {"name": "dragged_next_task_code", "in": "body", "type": "string", "required": False},
+                {"name": "new_previous_task_code", "in": "body", "type": "string", "required": False},
+                {"name": "new_next_task_code", "in": "body", "type": "string", "required": False},
+            ],
+            "returns": {"status": "'ok' on success"},
+        },
+        {
+            "name": "api_list_tokens",
+            "method": "GET",
+            "path": "/api/v1/admin/tokens/",
+            "auth": "admin",
+            "description": "List all API tokens (metadata only, never the secrets).",
+            "returns": {"tokens": "array of token metadata"},
+        },
+        {
+            "name": "api_create_token_for_user",
+            "method": "POST",
+            "path": "/api/v1/admin/tokens/create/",
+            "auth": "admin",
+            "description": "Create an API token for a user. The plaintext secret is returned once and never stored.",
+            "parameters": [
+                {"name": "user_id", "in": "body", "type": "int", "required": True},
+                {"name": "name", "in": "body", "type": "string", "required": True},
+            ],
+            "returns": {"token": "plaintext secret (shown once)", "token_id": "int"},
+        },
+        {
+            "name": "api_revoke_token",
+            "method": "POST",
+            "path": "/api/v1/admin/tokens/<token_id>/revoke/",
+            "auth": "admin",
+            "description": "Revoke an API token by id.",
+            "parameters": [
+                {"name": "token_id", "in": "path", "type": "int", "required": True},
+            ],
+            "returns": {"status": "'ok' on success"},
+        },
+        {
+            "name": "update_server",
+            "method": "GET",
+            "path": "/api/v1/server-update/",
+            "auth": "admin",
+            "description": (
+                "Compare the running code with origin/main (GitHub remotes only). If an update "
+                "is available, flags it and the server restarts onto the new code."
+            ),
+            "returns": {"update_available": "boolean"},
+        },
+        {
+            "name": "rebalance_tasks",
+            "method": "GET",
+            "path": "/api/v1/tasks/rebalance/",
+            "auth": "admin",
+            "description": "Rewrite all task positions to tidy per-column integers. Maintenance endpoint.",
+            "returns": {"all": "tasks grouped by status"},
+        },
+    ],
+}
+
+
+@app.route("/api/v1/", methods=["GET"])
+def api_index():
+    """Open endpoint: tells API clients (assistant systems) what the API can do."""
+    info = dict(API_V1_DOCUMENT)
+    info["server"] = request.host_url
+    return info, HTTPStatus.OK
+
+
 @app.route("/api/v1/users/login/check-exist/", methods=["GET"])
 def api_check_username_exist():
     username = request.args.get('username')
@@ -801,4 +1008,6 @@ def rebalance_tasks():
 
 @app.errorhandler(404)
 def page_not_found(e):
+    if request.path.startswith("/api/"):
+        return _api_error("not found", HTTPStatus.NOT_FOUND)
     return render_template("404.html"), 404
