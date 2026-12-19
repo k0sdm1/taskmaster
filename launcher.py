@@ -19,6 +19,10 @@ while True:
         sleep(1)
 
     subprocess.run(
+        ["git", "fetch", "origin"],
+        check=True
+    )
+    subprocess.run(
         ["git", "reset", "--hard", "origin/main"],
         check=True
     )
