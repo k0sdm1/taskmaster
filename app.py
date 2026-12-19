@@ -1,9 +1,12 @@
 import logging
 
+import hashlib
+import secrets
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.client import HTTPException
 
-from flask import Flask, redirect, request, flash, url_for, render_template, session, make_response
+from flask import Flask, redirect, request, flash, url_for, render_template, session, make_response, abort
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
@@ -13,7 +16,7 @@ from sqlalchemy.orm import joinedload
 from decorators.user import admin_required
 from forms.boards import BoardCreateForm
 from forms.tasks import TaskCreateForm, TaskUpdateForm
-from models import Board, Task, User, db
+from models import ApiToken, Board, Task, User, db
 from forms.users import LoginForm, RegisterForm
 
 from boards import board_view
@@ -52,12 +55,72 @@ login_manager.init_app(app)
 def load_user(user_id):
     return db.session.get(User, int(user_id))
 
+
+API_TOKEN_PREFIX = "tmk_"
+
+
+def hash_api_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def generate_api_token(user: User, name: str) -> tuple[str, ApiToken]:
+    """Create an API token for a user. Returns the plaintext secret (shown once) and the stored token row."""
+    secret = API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+    api_token = ApiToken(
+        user_id=user.id,
+        name=name.strip() or "untitled",
+        token_prefix=secret[:12],
+        token_hash=hash_api_token(secret),
+    )
+    db.session.add(api_token)
+    db.session.commit()
+    return secret, api_token
+
+
+@login_manager.unauthorized_handler
+def unauthorized():
+    # API clients expect JSON, browsers expect a redirect to the login page.
+    if request.path.startswith("/api/"):
+        return _api_error("authentication required", HTTPStatus.UNAUTHORIZED)
+    return redirect(url_for("login", next=request.full_path))
+
+
+@app.before_request
+def authenticate_bearer_token():
+    """Authenticate external API clients via 'Authorization: Bearer <token>'.
+
+    Requests without a bearer header keep using session-cookie login (the web UI).
+    A valid bearer token takes precedence over any session for this request.
+    """
+    if not request.path.startswith("/api/"):
+        return
+
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return
+
+    token = header[len("Bearer "):].strip()
+    api_token = ApiToken.query.filter_by(token_hash=hash_api_token(token)).first()
+    if api_token is None:
+        return _api_error("invalid or revoked API token", HTTPStatus.UNAUTHORIZED)
+
+    user = db.session.get(User, api_token.user_id)
+    if user is None:
+        db.session.delete(api_token)
+        db.session.commit()
+        return _api_error("invalid or revoked API token", HTTPStatus.UNAUTHORIZED)
+
+    login_user(user, force=True)
+    api_token.last_used_at = datetime.now(timezone.utc)
+    db.session.commit()
+
 migrate = Migrate(app, db)
 
 @app.route("/admin/")
 @admin_required
 def admin():
-    return render_template("admin.html")
+    users = User.query.order_by(User.username).all()
+    return render_template("admin.html", users=users)
 
 @app.route('/login/', methods=['GET', 'POST'])
 def login():
@@ -358,6 +421,7 @@ def api_check_username_exist():
     return {"user_exists": user is not None}
 
 @app.route("/api/v1/tasks/update/", methods=["POST"])
+@login_required
 def api_update_task():
     payload = request.get_json()
     # print(payload)
@@ -559,6 +623,101 @@ def api_place_task():
         "message": f"task {task.code} placed",
         "task": _task_payload(task),
     }, HTTPStatus.OK
+
+
+@app.route("/tokens/")
+@login_required
+def tokens_page():
+    tokens = (
+        ApiToken.query.filter_by(user_id=current_user.id)
+        .order_by(ApiToken.created_at.desc())
+        .all()
+    )
+    new_token = session.pop("new_api_token", None)
+    return render_template("tokens.html", tokens=tokens, new_token=new_token)
+
+
+@app.route("/tokens/create/", methods=["POST"])
+@login_required
+def create_own_api_token():
+    name = str(request.form.get("name") or "").strip()
+    if not name:
+        flash("Token name is required", "error")
+        return redirect(url_for("tokens_page"))
+
+    secret, _ = generate_api_token(current_user, name)
+    # show the secret exactly once on the next page load
+    session["new_api_token"] = secret
+    return redirect(url_for("tokens_page"))
+
+
+@app.route("/tokens/revoke/<int:token_id>/", methods=["POST"])
+@login_required
+def revoke_own_api_token(token_id):
+    api_token = db.session.get(ApiToken, token_id)
+    if api_token is None or api_token.user_id != current_user.id:
+        abort(HTTPStatus.NOT_FOUND)
+    db.session.delete(api_token)
+    db.session.commit()
+    flash("API token revoked", "success")
+    return redirect(url_for("tokens_page"))
+
+
+def _api_token_payload(api_token: ApiToken) -> dict:
+    return {
+        "id": api_token.id,
+        "name": api_token.name,
+        "token_prefix": api_token.token_prefix,
+        "user": api_token.user.username if api_token.user else None,
+        "created_at": api_token.created_at.isoformat() if api_token.created_at else None,
+        "last_used_at": api_token.last_used_at.isoformat() if api_token.last_used_at else None,
+    }
+
+
+@app.route("/api/v1/admin/tokens/", methods=["GET"])
+@admin_required
+def api_list_tokens():
+    tokens = ApiToken.query.order_by(ApiToken.created_at.desc()).all()
+    return {"status": "ok", "error": False, "tokens": [_api_token_payload(t) for t in tokens]}, HTTPStatus.OK
+
+
+@app.route("/api/v1/admin/tokens/create/", methods=["POST"])
+@admin_required
+def api_create_token_for_user():
+    payload = _get_json_payload()
+    if payload is None:
+        return _api_error("request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+
+    user_id = payload.get("user_id")
+    if not isinstance(user_id, int) or isinstance(user_id, bool):
+        return _api_error("'user_id' is required and must be an integer", HTTPStatus.BAD_REQUEST)
+    user = db.session.get(User, user_id)
+    if user is None:
+        return _api_error(f"user {user_id} not found", HTTPStatus.NOT_FOUND)
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return _api_error("'name' is required", HTTPStatus.BAD_REQUEST)
+
+    secret, api_token = generate_api_token(user, name)
+    return {
+        "status": "ok",
+        "error": False,
+        "message": f"API token for user '{user.username}' created; copy it now, it is not stored in plaintext",
+        "token": secret,
+        "token_id": api_token.id,
+    }, HTTPStatus.CREATED
+
+
+@app.route("/api/v1/admin/tokens/<int:token_id>/revoke/", methods=["POST"])
+@admin_required
+def api_revoke_token(token_id):
+    api_token = db.session.get(ApiToken, token_id)
+    if api_token is None:
+        return _api_error(f"token {token_id} not found", HTTPStatus.NOT_FOUND)
+    db.session.delete(api_token)
+    db.session.commit()
+    return {"status": "ok", "error": False, "message": f"token {token_id} revoked"}, HTTPStatus.OK
 
 
 @app.route("/api/v1/server-update/")

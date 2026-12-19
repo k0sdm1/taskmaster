@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from flask import Flask
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
@@ -31,6 +33,11 @@ class User(UserMixin, db.Model):
     tasks_working_on: Mapped[list["Task"]] = relationship(
         back_populates="assigned_to",
         foreign_keys="Task.assigned_to_id"
+    )
+
+    api_tokens: Mapped[list["ApiToken"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
     def set_password(self, password: str):
@@ -85,3 +92,21 @@ class Board(db.Model):
         back_populates="board",
         foreign_keys="Task.board_id"
     )
+
+
+class ApiToken(db.Model):
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    user: Mapped["User"] = relationship(back_populates="api_tokens")
+    name: Mapped[str] = mapped_column()
+    token_prefix: Mapped[str] = mapped_column()
+    token_hash: Mapped[str] = mapped_column(unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        default=lambda: datetime.now(timezone.utc)
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    def __repr__(self):
+        return f"<ApiToken {self.name} ({self.token_prefix}...) for user {self.user_id}>"

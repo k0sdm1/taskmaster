@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block title %}API tokens{% endblock %}
+
+{% block head %}
+    <style>
+        .tokens-page {
+            --accent: #2563eb;
+            --accent-soft: rgba(37, 99, 235, 0.12);
+            --muted: #64748b;
+            --danger: #dc2626;
+        }
+
+        [data-theme="dark"] .tokens-page {
+            --accent: #5c9eff;
+            --accent-soft: rgba(92, 158, 255, 0.12);
+            --muted: #aaaaaa;
+            --danger: #f87171;
+        }
+
+        .tokens-wrap {
+            max-width: 860px;
+            margin: 2.5rem auto;
+            padding: 0 1rem;
+        }
+
+        .tokens-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .tokens-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0 0 0.5rem 0;
+            color: var(--text);
+        }
+
+        .tokens-subtitle {
+            font-size: 0.9375rem;
+            color: var(--muted);
+            margin: 0 0 1.5rem 0;
+            line-height: 1.5;
+        }
+
+        .tokens-subtitle code {
+            background: var(--accent-soft);
+            color: var(--accent);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+
+        .tokens-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 2rem 0 0.75rem 0;
+        }
+
+        .tokens-new-secret {
+            border: 1px solid var(--accent);
+            background: var(--accent-soft);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .tokens-new-secret-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+
+        .tokens-new-secret-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .tokens-new-secret-value {
+            flex: 1;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.875rem;
+            color: var(--text);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            overflow-wrap: anywhere;
+            user-select: all;
+        }
+
+        .tokens-copy-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: filter 0.15s ease;
+        }
+
+        .tokens-copy-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .tokens-new-secret-hint {
+            font-size: 0.8125rem;
+            color: var(--muted);
+            margin-top: 0.5rem;
+        }
+
+        .tokens-create-form {
+            display: flex;
+            gap: 0.5rem;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        .tokens-create-input {
+            flex: 1;
+            min-width: 220px;
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.9375rem;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .tokens-create-input::placeholder {
+            color: var(--muted);
+        }
+
+        .tokens-create-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        .tokens-create-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            padding: 8px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: filter 0.15s ease;
+        }
+
+        .tokens-create-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .tokens-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .tokens-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9375rem;
+        }
+
+        .tokens-table th {
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .tokens-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            vertical-align: middle;
+        }
+
+        .tokens-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .tokens-table .tokens-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.8125rem;
+            color: var(--muted);
+        }
+
+        .tokens-revoke-form {
+            display: inline;
+            margin: 0;
+        }
+
+        .tokens-revoke-btn {
+            background: none;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .tokens-revoke-btn:hover {
+            background: rgba(220, 38, 38, 0.08);
+        }
+
+        .tokens-empty {
+            color: var(--muted);
+            font-style: italic;
+            padding: 1rem 0;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="tokens-page">
+    <div class="tokens-wrap">
+        <div class="tokens-card">
+            <h1 class="tokens-title">API tokens</h1>
+            <p class="tokens-subtitle">
+                Use these tokens to access the TaskMaster API from external clients.
+                Send them as <code>Authorization: Bearer &lt;token&gt;</code> on every request to
+                <code>/api/v1/...</code> endpoints.
+            </p>
+
+            {% if new_token %}
+                <div class="tokens-new-secret">
+                    <div class="tokens-new-secret-label">New token — copy it now</div>
+                    <div class="tokens-new-secret-row">
+                        <span class="tokens-new-secret-value" id="new-token-value">{{ new_token }}</span>
+                        <button type="button" class="tokens-copy-btn" id="copy-token-btn">Copy</button>
+                    </div>
+                    <div class="tokens-new-secret-hint">
+                        This is the only time the full token will be shown. It is stored hashed.
+                    </div>
+                </div>
+            {% endif %}
+
+            <h2 class="tokens-section-title">Create a new token</h2>
+            <form class="tokens-create-form" method="post" action="{{ url_for('create_own_api_token') }}">
+                <input
+                    class="tokens-create-input"
+                    type="text"
+                    name="name"
+                    placeholder="Token name, e.g. 'CI bot' or 'Phone app'"
+                    maxlength="80"
+                    required
+                />
+                <button type="submit" class="tokens-create-btn">Create token</button>
+            </form>
+
+            <h2 class="tokens-section-title">Your tokens</h2>
+            {% if tokens %}
+                <div class="tokens-table-wrap">
+                    <table class="tokens-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Token</th>
+                                <th>Created</th>
+                                <th>Last used</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for token in tokens %}
+                                <tr>
+                                    <td>{{ token.name }}</td>
+                                    <td class="tokens-mono">{{ token.token_prefix }}…</td>
+                                    <td class="tokens-mono">{{ token.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td class="tokens-mono">
+                                        {{ token.last_used_at.strftime('%Y-%m-%d %H:%M') if token.last_used_at else 'never' }}
+                                    </td>
+                                    <td>
+                                        <form
+                                            class="tokens-revoke-form"
+                                            method="post"
+                                            action="{{ url_for('revoke_own_api_token', token_id=token.id) }}"
+                                            onsubmit="return confirm('Revoke token \'{{ token.name }}\'? API clients using it will lose access.');"
+                                        >
+                                            <button type="submit" class="tokens-revoke-btn">Revoke</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="tokens-empty">You have no API tokens yet. Create one above.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+    const copyTokenBtn = document.getElementById("copy-token-btn");
+    if (copyTokenBtn) {
+        copyTokenBtn.addEventListener("click", async () => {
+            const value = document.getElementById("new-token-value").textContent;
+            try {
+                await navigator.clipboard.writeText(value);
+                copyTokenBtn.textContent = "Copied!";
+            } catch (e) {
+                // clipboard API unavailable (e.g. non-HTTPS); select the text instead
+                const range = document.createRange();
+                range.selectNodeContents(document.getElementById("new-token-value"));
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                copyTokenBtn.textContent = "Selected — press Ctrl+C";
+            }
+            setTimeout(() => { copyTokenBtn.textContent = "Copy"; }, 2000);
+        });
+    }
+</script>
+{% endblock %}

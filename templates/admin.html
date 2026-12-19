@@ -1,9 +1,253 @@
 {% extends "base.html" %}
 {% block title %}admin panel{% endblock %}
 
+{% block head %}
+    <style>
+        .admin-page {
+            --accent: #2563eb;
+            --accent-soft: rgba(37, 99, 235, 0.12);
+            --muted: #64748b;
+            --danger: #dc2626;
+        }
+
+        [data-theme="dark"] .admin-page {
+            --accent: #5c9eff;
+            --accent-soft: rgba(92, 158, 255, 0.12);
+            --muted: #aaaaaa;
+            --danger: #f87171;
+        }
+
+        .admin-wrap {
+            max-width: 860px;
+            margin: 2.5rem auto;
+            padding: 0 1rem;
+        }
+
+        .admin-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .admin-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0 0 1.5rem 0;
+            color: var(--text);
+        }
+
+        .admin-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 2rem 0 0.75rem 0;
+        }
+
+        .admin-btn {
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: filter 0.15s ease;
+        }
+
+        .admin-btn:hover {
+            filter: brightness(1.1);
+        }
+
+        .admin-btn-danger {
+            background: none;
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .admin-btn-danger:hover {
+            background: rgba(220, 38, 38, 0.08);
+        }
+
+        .admin-token-form {
+            display: flex;
+            gap: 0.5rem;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        .admin-token-input {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.9375rem;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .admin-token-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+
+        .admin-token-user {
+            min-width: 180px;
+        }
+
+        .admin-token-name {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .admin-new-secret {
+            border: 1px solid var(--accent);
+            background: var(--accent-soft);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            margin-top: 1rem;
+        }
+
+        .admin-new-secret-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--accent);
+            margin-bottom: 0.5rem;
+        }
+
+        .admin-new-secret-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .admin-new-secret-value {
+            flex: 1;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.875rem;
+            color: var(--text);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            overflow-wrap: anywhere;
+            user-select: all;
+        }
+
+        .admin-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .admin-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9375rem;
+        }
+
+        .admin-table th {
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .admin-table td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+            vertical-align: middle;
+        }
+
+        .admin-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .admin-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.8125rem;
+            color: var(--muted);
+        }
+
+        .admin-empty {
+            color: var(--muted);
+            font-style: italic;
+            padding: 0.5rem 0;
+        }
+    </style>
+{% endblock %}
+
 {% block content %}
-Welcome, admin!
-<button id="btn-check-udpates">check for server updates</button>
+<div class="admin-page">
+    <div class="admin-wrap">
+        <div class="admin-card">
+            <h1 class="admin-title">Admin panel</h1>
+
+            <button id="btn-check-udpates" class="admin-btn">check for server updates</button>
+
+            <h2 class="admin-section-title">Issue an API token for a user</h2>
+            <div class="admin-token-form">
+                <select id="token-user-select" class="admin-token-input admin-token-user">
+                    {% for user in users %}
+                        <option value="{{ user.id }}">{{ user.username }}</option>
+                    {% endfor %}
+                </select>
+                <input
+                    id="token-name-input"
+                    class="admin-token-input admin-token-name"
+                    type="text"
+                    placeholder="Token name, e.g. 'CI bot'"
+                    maxlength="80"
+                />
+                <button id="btn-create-token" class="admin-btn">Create token</button>
+            </div>
+            <div class="admin-new-secret" id="admin-new-secret" style="display: none;">
+                <div class="admin-new-secret-label">New token — copy it now, it is not stored in plaintext</div>
+                <div class="admin-new-secret-row">
+                    <span class="admin-new-secret-value" id="admin-new-secret-value"></span>
+                    <button id="btn-copy-admin-token" class="admin-btn">Copy</button>
+                </div>
+            </div>
+
+            <h2 class="admin-section-title">All API tokens</h2>
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>User</th>
+                            <th>Token</th>
+                            <th>Created</th>
+                            <th>Last used</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-tokens-body">
+                        <tr><td colspan="6" class="admin-empty">Loading…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script>
     const btnCheckForUpdates = document.getElementById("btn-check-udpates");
@@ -18,6 +262,121 @@ Welcome, admin!
         alert(data.message);
     });
 
-</script>
+    function formatDateTime(iso) {
+        if (!iso) return "never";
+        return iso.replace("T", " ").slice(0, 16);
+    }
 
+    async function loadAdminTokens() {
+        const body = document.getElementById("admin-tokens-body");
+        const response = await fetch("{{ url_for('api_list_tokens') }}");
+        const data = await response.json();
+        body.innerHTML = "";
+
+        if (!data.tokens || data.tokens.length === 0) {
+            const row = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = 6;
+            cell.className = "admin-empty";
+            cell.textContent = "No API tokens issued yet.";
+            row.appendChild(cell);
+            body.appendChild(row);
+            return;
+        }
+
+        for (const token of data.tokens) {
+            const row = document.createElement("tr");
+
+            const nameCell = document.createElement("td");
+            nameCell.textContent = token.name;
+            row.appendChild(nameCell);
+
+            const userCell = document.createElement("td");
+            userCell.textContent = token.user || "—";
+            row.appendChild(userCell);
+
+            const prefixCell = document.createElement("td");
+            prefixCell.className = "admin-mono";
+            prefixCell.textContent = token.token_prefix + "…";
+            row.appendChild(prefixCell);
+
+            const createdCell = document.createElement("td");
+            createdCell.className = "admin-mono";
+            createdCell.textContent = formatDateTime(token.created_at);
+            row.appendChild(createdCell);
+
+            const usedCell = document.createElement("td");
+            usedCell.className = "admin-mono";
+            usedCell.textContent = formatDateTime(token.last_used_at);
+            row.appendChild(usedCell);
+
+            const actionCell = document.createElement("td");
+            const revokeBtn = document.createElement("button");
+            revokeBtn.className = "admin-btn-danger";
+            revokeBtn.textContent = "Revoke";
+            revokeBtn.addEventListener("click", async () => {
+                if (!confirm(`Revoke token '${token.name}' (${token.user})?`)) {
+                    return;
+                }
+                const revokeResponse = await fetch(
+                    `/api/v1/admin/tokens/${token.id}/revoke/`,
+                    { method: "POST" }
+                );
+                if (revokeResponse.ok) {
+                    loadAdminTokens();
+                } else {
+                    alert("Failed to revoke token");
+                }
+            });
+            actionCell.appendChild(revokeBtn);
+            row.appendChild(actionCell);
+
+            body.appendChild(row);
+        }
+    }
+
+    document.getElementById("btn-create-token").addEventListener("click", async () => {
+        const userId = parseInt(document.getElementById("token-user-select").value, 10);
+        const name = document.getElementById("token-name-input").value.trim();
+        if (!name) {
+            alert("Token name is required");
+            return;
+        }
+
+        const response = await fetch("{{ url_for('api_create_token_for_user') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: userId, name: name }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            alert(data.message || "Failed to create token");
+            return;
+        }
+
+        document.getElementById("admin-new-secret-value").textContent = data.token;
+        document.getElementById("admin-new-secret").style.display = "";
+        document.getElementById("token-name-input").value = "";
+        loadAdminTokens();
+    });
+
+    document.getElementById("btn-copy-admin-token").addEventListener("click", async () => {
+        const value = document.getElementById("admin-new-secret-value").textContent;
+        const btn = document.getElementById("btn-copy-admin-token");
+        try {
+            await navigator.clipboard.writeText(value);
+            btn.textContent = "Copied!";
+        } catch (e) {
+            const range = document.createRange();
+            range.selectNodeContents(document.getElementById("admin-new-secret-value"));
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            btn.textContent = "Selected — press Ctrl+C";
+        }
+        setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+    });
+
+    loadAdminTokens();
+</script>
 {% endblock %}
