@@ -4,7 +4,7 @@ from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from forms.tasks import TaskCreateForm, TaskUpdateForm
-from models import Board, Task
+from models import Board, Task, User
 
 from app import db
 
@@ -56,12 +56,16 @@ def task_detail(task_code):
 def task_edit(task_code):
     task = Task.query.filter(Task.code == task_code).scalar()
     boards = Board.query.all()
+    users = User.query.order_by(User.username).all()
     if not task:
         return render_template("404.html")
     form = TaskUpdateForm(obj=task)
     form.board_id.choices = [(board.id, board.name) for board in boards]
+    form.assigned_to_id.choices = [(0, "unassigned")] + [(user.id, user.username) for user in users]
     if form.validate_on_submit():
         form.populate_obj(task)
+        if not task.assigned_to_id:
+            task.assigned_to_id = None
         db.session.commit()
         return redirect(url_for("task_view.task_detail", task_code=task.code))
 

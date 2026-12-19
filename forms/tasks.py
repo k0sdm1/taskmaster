@@ -14,4 +14,5 @@ class TaskCreateForm(TaskForm):
 
 
 class TaskUpdateForm(TaskForm):
+    assigned_to_id = SelectField("assigned to", coerce=int)
     submit = SubmitField('update task')
