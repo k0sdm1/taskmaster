@@ -96,6 +96,21 @@
             color: var(--accent);
         }
 
+        .upper-panel label.upper-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .upper-panel label.upper-checkbox input[type="checkbox"] {
+            accent-color: var(--accent);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+
         .columns {
             display: flex;
             gap: 20px;
@@ -306,6 +321,12 @@
                 <option value="{{ board.id }}" {% if context.current_board == board.id %} selected {% endif %}>{{ board.name }}</option>
             {% endfor %}
         </select>
+        {% if current_user.is_authenticated %}
+        <label class="upper-checkbox" for="chk-only-mine">
+            <input type="checkbox" id="chk-only-mine" {% if context.only_mine %} checked {% endif %}>
+            only my tasks
+        </label>
+        {% endif %}
         <a class="upper-link" href="{{ url_for('board_view.boards') }}">all boards</a>
         <a class="upper-link" href="{{ url_for('index') }}">legacy board</a>
     </div>
@@ -647,16 +668,26 @@
     window.addEventListener('resize', closeTaskMenu);
 
     const selectorCurrentBoard = document.getElementById("slct-current-board");
-    selectorCurrentBoard.addEventListener("change", select_current_board);
+    const checkboxOnlyMine = document.getElementById("chk-only-mine");
 
-    function select_current_board(event) {
+    function navigateBoard() {
         const kanban_url = "{{ url_for('kanban') }}";
-        if (!event.target.value) {
-          window.location.href = kanban_url;
-          return;
+        const params = new URLSearchParams();
+        if (selectorCurrentBoard && selectorCurrentBoard.value) {
+            params.set("board", selectorCurrentBoard.value);
         }
-        const board_query = `${kanban_url}?board=${event.target.value}`;
-        window.location.href = board_query;
+        if (checkboxOnlyMine && checkboxOnlyMine.checked) {
+            params.set("mine", "1");
+        }
+        const query = params.toString();
+        window.location.href = query ? `${kanban_url}?${query}` : kanban_url;
+    }
+
+    if (selectorCurrentBoard) {
+        selectorCurrentBoard.addEventListener("change", navigateBoard);
+    }
+    if (checkboxOnlyMine) {
+        checkboxOnlyMine.addEventListener("change", navigateBoard);
     }
 
     // Initial setup & Window resize listener

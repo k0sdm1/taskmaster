@@ -4,7 +4,7 @@ from http import HTTPStatus
 from http.client import HTTPException
 
 from flask import Flask, redirect, request, flash, url_for, render_template, session, make_response
-from flask_login import LoginManager, login_required, login_user, logout_user
+from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import select
@@ -17,9 +17,18 @@ from models import Board, Task, User, db
 from forms.users import LoginForm, RegisterForm
 
 from boards import board_view
-from tasks import task_view
+from tasks import get_last_task, get_new_board_task_code, get_new_task_code, task_view
 
 APP_NAME = "TaskMaster"
+
+COLUMNS = [
+    ('backlog', 'Buglog'),
+    ('in-progress', 'In Progress'),
+    ('review', 'Review'),
+    ('done', 'Done'),
+    ('holy-shit', 'Holy Shit!'),
+]
+COLUMN_STATUSES = [status for status, _ in COLUMNS]
 
 
 logger = logging.getLogger(__name__)
@@ -173,7 +182,117 @@ def _set_task_new_position(task: Task, task_above: int | None, task_below: int |
 
     print(f"{task.position=}, {new_position=}")
     task.position = new_position
-    
+
+
+def _api_error(message: str, status: int):
+    return {"status": "error", "error": True, "message": message}, status
+
+
+def _get_json_payload() -> dict | None:
+    payload = request.get_json(silent=True)
+    return payload if isinstance(payload, dict) else None
+
+
+def _task_payload(task: Task) -> dict:
+    return {
+        "id": task.id,
+        "code": task.code,
+        "name": task.name,
+        "description": task.description,
+        "status": task.status,
+        "position": task.position,
+        "board_id": task.board_id,
+        "board": task.board.name if task.board else None,
+        "created_by": task.created_by.username if task.created_by else None,
+        "assigned_to": task.assigned_to.username if task.assigned_to else None,
+    }
+
+
+def _get_column_tasks(status: str, board_id: int | None, exclude_code: str | None = None) -> list[Task]:
+    query = select(Task).where(Task.status == status).order_by(Task.position)
+    if board_id is None:
+        query = query.where(Task.board_id.is_(None))
+    else:
+        query = query.where(Task.board_id == board_id)
+    tasks = db.session.scalars(query).all()
+    if exclude_code is None:
+        return tasks
+    return [t for t in tasks if t.code != exclude_code]
+
+
+def _resolve_placement(status: str, board_id: int | None, payload: dict, exclude_code: str | None = None):
+    """Resolve the (above, below) neighbor tasks for placing a task inside a column.
+
+    Accepts at most one of 'index', 'before_code', 'after_code'; defaults to the end of the column.
+    Returns (above, below, error_message).
+    """
+    scope = _get_column_tasks(status, board_id, exclude_code=exclude_code)
+
+    specified = [key for key in ("index", "before_code", "after_code") if payload.get(key) is not None]
+    if len(specified) > 1:
+        return None, None, "provide only one of 'index', 'before_code', 'after_code'"
+
+    if "before_code" in specified or "after_code" in specified:
+        code = payload.get("before_code") or payload.get("after_code")
+        neighbor = Task.query.filter(Task.code == code).scalar()
+        if neighbor is None:
+            return None, None, f"task '{code}' not found"
+        if neighbor not in scope:
+            return None, None, f"task '{code}' is not in the target column"
+        idx = scope.index(neighbor)
+        if "after_code" in specified:
+            idx += 1
+    elif "index" in specified:
+        index = payload["index"]
+        if not isinstance(index, int) or isinstance(index, bool):
+            return None, None, "'index' must be an integer"
+        idx = max(0, min(index, len(scope)))
+    else:
+        idx = len(scope)
+
+    above = scope[idx - 1] if idx > 0 else None
+    below = scope[idx] if idx < len(scope) else None
+    return above, below, None
+
+
+def _apply_placement(task: Task, above: Task | None, below: Task | None):
+    """Give a task its numeric position and keep the position_before/after linked list consistent."""
+    _set_task_new_position(
+        task=task,
+        task_above=above.position if above is not None else None,
+        task_below=below.position if below is not None else None,
+    )
+
+    # close the gap left by the task's old neighbors first, then link the new ones
+    old_before_code, old_after_code = task.position_before, task.position_after
+    old_before = Task.query.filter(Task.code == old_before_code).scalar() if old_before_code else None
+    old_after = Task.query.filter(Task.code == old_after_code).scalar() if old_after_code else None
+    if old_before is not None:
+        old_before.position_after = old_after_code
+    if old_after is not None:
+        old_after.position_before = old_before_code
+
+    task.position_before = above.code if above is not None else None
+    task.position_after = below.code if below is not None else None
+    if above is not None:
+        above.position_after = task.code
+    if below is not None:
+        below.position_before = task.code
+
+
+def _board_id_from_payload(payload: dict):
+    """Validate the optional 'board_id' payload key.
+
+    Returns (board_id, error_message). board_id is None when the key is absent or null.
+    """
+    if "board_id" not in payload or payload["board_id"] is None:
+        return None, None
+    board_id = payload["board_id"]
+    if not isinstance(board_id, int) or isinstance(board_id, bool):
+        return None, "'board_id' must be an integer or null"
+    if db.session.get(Board, board_id) is None:
+        return None, f"board {board_id} not found"
+    return board_id, None
 
 
 @app.route("/")
@@ -191,7 +310,7 @@ def index():
     #     print(task, task.position_before, task.position_after)
     # context["tasks"] = _sort_tasks(tasks)
     context["tasks"] = tasks
-    context["columns"] = [('backlog', 'Buglog'), ('in-progress', 'In Progress'), ('review', 'Review'), ('done', 'Done'), ('holy-shit', 'Holy Shit!')]
+    context["columns"] = COLUMNS
     context["boards"] = boards
     # user_tasks = Task.query.filter(User.id==1).all()
     # print(user_tasks)
@@ -206,11 +325,15 @@ def kanban():
     # Main board
     context = {}
     tasks = get_tasks(request.args)
+    only_mine = request.args.get("mine") == "1" and current_user.is_authenticated
+    if only_mine:
+        tasks = [task for task in tasks if task.assigned_to_id == current_user.id]
+    context["only_mine"] = only_mine
     boards = Board.query.all()
     current_board = request.args.get("board")
     context["current_board"] = int(current_board) if current_board is not None else ""
     context["tasks"] = tasks
-    context["columns"] = [('backlog', 'Buglog'), ('in-progress', 'In Progress'), ('review', 'Review'), ('done', 'Done'), ('holy-shit', 'Holy Shit!')]
+    context["columns"] = COLUMNS
     context["boards"] = boards
     return render_template("kanban.html", context=context)
 
@@ -281,6 +404,161 @@ def api_update_task():
     #     db.session.commit()
     #     return {"status": "ok", "error": False, "message": "object successfully updated"}, HTTPStatus.OK
     # return {"status": "ok", "error": False, "message": "no change"}, HTTPStatus.NOT_MODIFIED
+
+
+@app.route("/api/v1/tasks/create/", methods=["POST"])
+@login_required
+def api_create_task():
+    payload = _get_json_payload()
+    if payload is None:
+        return _api_error("request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return _api_error("'name' is required", HTTPStatus.BAD_REQUEST)
+
+    status = payload.get("status") or "backlog"
+    if status not in COLUMN_STATUSES:
+        return _api_error(
+            f"invalid status '{status}'; expected one of: {', '.join(COLUMN_STATUSES)}",
+            HTTPStatus.BAD_REQUEST,
+        )
+
+    board_id, error = _board_id_from_payload(payload)
+    if error:
+        return _api_error(error, HTTPStatus.NOT_FOUND if "not found" in error else HTTPStatus.BAD_REQUEST)
+
+    above, below, error = _resolve_placement(status, board_id, payload)
+    if error:
+        return _api_error(error, HTTPStatus.BAD_REQUEST)
+
+    last_task = get_last_task()
+    board = db.session.get(Board, board_id) if board_id is not None else None
+    new_task = Task(
+        code=get_new_board_task_code(board) if board is not None else get_new_task_code(last_task=last_task),
+        name=name,
+        description=str(payload.get("description") or "").strip() or None,
+        status=status,
+        created_by_id=current_user.get_id(),
+        board_id=board_id,
+    )
+    _set_task_new_position(
+        task=new_task,
+        task_above=above.position if above is not None else None,
+        task_below=below.position if below is not None else None,
+    )
+    if above is not None:
+        above.position_after = new_task.code
+    if below is not None:
+        below.position_before = new_task.code
+    new_task.position_before = above.code if above is not None else None
+    new_task.position_after = below.code if below is not None else None
+
+    db.session.add(new_task)
+    db.session.commit()
+    return {
+        "status": "ok",
+        "error": False,
+        "message": f"task {new_task.code} created",
+        "task": _task_payload(new_task),
+    }, HTTPStatus.CREATED
+
+
+@app.route("/api/v1/boards/create/", methods=["POST"])
+@login_required
+def api_create_board():
+    payload = _get_json_payload()
+    if payload is None:
+        return _api_error("request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        return _api_error("'name' is required", HTTPStatus.BAD_REQUEST)
+    if Board.query.filter_by(name=name).first() is not None:
+        return _api_error(f"board '{name}' already exists", HTTPStatus.CONFLICT)
+
+    prefix = str(payload.get("prefix") or "").strip() or None
+    new_board = Board(name=name, prefix=prefix)
+    db.session.add(new_board)
+    db.session.commit()
+    return {
+        "status": "ok",
+        "error": False,
+        "message": f"board '{new_board.name}' created",
+        "board": {"id": new_board.id, "name": new_board.name, "prefix": new_board.prefix},
+    }, HTTPStatus.CREATED
+
+
+@app.route("/api/v1/tasks/move/", methods=["POST"])
+@login_required
+def api_move_task():
+    payload = _get_json_payload()
+    if payload is None:
+        return _api_error("request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+
+    code = payload.get("code")
+    if not code:
+        return _api_error("'code' is required", HTTPStatus.BAD_REQUEST)
+    task = Task.query.filter(Task.code == code).scalar()
+    if task is None:
+        return _api_error(f"task '{code}' not found", HTTPStatus.NOT_FOUND)
+
+    if payload.get("status") is not None:
+        status = payload["status"]
+        if status not in COLUMN_STATUSES:
+            return _api_error(
+                f"invalid status '{status}'; expected one of: {', '.join(COLUMN_STATUSES)}",
+                HTTPStatus.BAD_REQUEST,
+            )
+        task.status = status
+
+    board_id = task.board_id
+    if "board_id" in payload:
+        board_id, error = _board_id_from_payload(payload)
+        if error:
+            return _api_error(error, HTTPStatus.NOT_FOUND if "not found" in error else HTTPStatus.BAD_REQUEST)
+        task.board_id = board_id
+
+    above, below, error = _resolve_placement(task.status, task.board_id, payload, exclude_code=task.code)
+    if error:
+        return _api_error(error, HTTPStatus.BAD_REQUEST)
+
+    _apply_placement(task, above, below)
+    db.session.commit()
+    return {
+        "status": "ok",
+        "error": False,
+        "message": f"task {task.code} moved",
+        "task": _task_payload(task),
+    }, HTTPStatus.OK
+
+
+@app.route("/api/v1/tasks/place/", methods=["POST"])
+@login_required
+def api_place_task():
+    payload = _get_json_payload()
+    if payload is None:
+        return _api_error("request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+
+    code = payload.get("code")
+    if not code:
+        return _api_error("'code' is required", HTTPStatus.BAD_REQUEST)
+    task = Task.query.filter(Task.code == code).scalar()
+    if task is None:
+        return _api_error(f"task '{code}' not found", HTTPStatus.NOT_FOUND)
+
+    above, below, error = _resolve_placement(task.status, task.board_id, payload, exclude_code=task.code)
+    if error:
+        return _api_error(error, HTTPStatus.BAD_REQUEST)
+
+    _apply_placement(task, above, below)
+    db.session.commit()
+    return {
+        "status": "ok",
+        "error": False,
+        "message": f"task {task.code} placed",
+        "task": _task_payload(task),
+    }, HTTPStatus.OK
 
 
 @app.route("/api/v1/server-update/")
