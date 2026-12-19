@@ -29,7 +29,6 @@ COLUMNS = [
     ('in-progress', 'In Progress'),
     ('review', 'Review'),
     ('done', 'Done'),
-    ('holy-shit', 'Holy Shit!'),
 ]
 COLUMN_STATUSES = [status for status, _ in COLUMNS]
 
@@ -414,7 +413,7 @@ def kanban_sortable():
     for task in tasks:
         print(task, task.position_before, task.position_after)
     context["tasks"] = tasks
-    context["columns"] = [('backlog', 'Buglog'), ('in-progress', 'In Progress'), ('review', 'Review'), ('done', 'Done'), ('holy-shit', 'Holy Shit!')]
+    context["columns"] = [('backlog', 'Buglog'), ('in-progress', 'In Progress'), ('review', 'Review'), ('done', 'Done')]
     # user_tasks = Task.query.filter(User.id==1).all()
     # print(user_tasks)
     return render_template("kanban-sortable.html", context=context)

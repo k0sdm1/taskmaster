@@ -96,7 +96,6 @@
         .task-detail-status[data-status="in-progress"] { color: #2563eb; border-color: #2563eb; }
         .task-detail-status[data-status="review"] { color: #d97706; border-color: #d97706; }
         .task-detail-status[data-status="done"] { color: #16a34a; border-color: #16a34a; }
-        .task-detail-status[data-status="holy-shit"] { color: #dc2626; border-color: #dc2626; }
 
         .task-detail-title {
             font-size: 1.75rem;
@@ -171,7 +170,7 @@
 {% endblock %}
 
 {% block content %}
-{% set status_names = {'backlog': 'Buglog', 'in-progress': 'In Progress', 'review': 'Review', 'done': 'Done', 'holy-shit': 'Holy Shit!'} %}
+{% set status_names = {'backlog': 'Buglog', 'in-progress': 'In Progress', 'review': 'Review', 'done': 'Done'} %}
 <div class="task-detail-page">
     <div class="task-detail-wrap">
         <div class="task-detail-card">

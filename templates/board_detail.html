@@ -1,39 +1,454 @@
 {% extends "base.html" %}
-{% block title %}board {{board.name}}{% endblock %}
+{% block title %}board {{ board.name }}{% endblock %}
+
 {% block head %}
+<title>{{ self.title() }} · TaskMaster</title>
 <style>
-    table, th, td {
-    border: 1px solid;
-    padding: 7px;
+    .board-detail-page {
+        --accent: #2563eb;
+        --accent-soft: rgba(37, 99, 235, 0.12);
+        --muted: #64748b;
+        color-scheme: light;
+    }
+
+    [data-theme="dark"] .board-detail-page {
+        --accent: #5c9eff;
+        --accent-soft: rgba(92, 158, 255, 0.12);
+        --muted: #aaaaaa;
+        color-scheme: dark;
+    }
+
+    .board-detail-wrap {
+        max-width: 1100px;
+        margin: 2.5rem auto;
+        padding: 0 1.5rem;
+    }
+
+    .board-detail-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    .board-detail-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+
+    .board-detail-back {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.875rem;
+    }
+
+    .board-detail-back:hover {
+        color: var(--accent);
+    }
+
+    .board-detail-prefix {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 4px 10px;
+        border-radius: 6px;
+    }
+
+    .board-detail-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.25rem;
+    }
+
+    .board-detail-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.3;
+        margin: 0;
+        color: var(--text);
+        overflow-wrap: anywhere;
+    }
+
+    .board-detail-count {
+        font-size: 0.875rem;
+        color: var(--muted);
+        margin: 0 0 1.5rem 0;
+    }
+
+    .board-detail-filters {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.25rem;
+    }
+
+    .board-detail-search {
+        flex: 1 1 220px;
+        min-width: 180px;
+    }
+
+    .board-detail-input {
+        width: 100%;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 9px 14px;
+        font-size: 0.9375rem;
+        font-family: inherit;
+        color: var(--text);
+        box-sizing: border-box;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .board-detail-input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .board-detail-select {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 0.9375rem;
+        font-family: inherit;
+        color: var(--text);
+        cursor: pointer;
+    }
+
+    .board-detail-select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .board-detail-submit {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        font-family: inherit;
+        padding: 9px 20px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: filter 0.15s ease;
+    }
+
+    .board-detail-submit:hover {
+        filter: brightness(1.1);
+    }
+
+    .board-detail-reset {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.875rem;
+    }
+
+    .board-detail-reset:hover {
+        color: var(--accent);
+    }
+
+    .board-detail-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    .board-detail-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9375rem;
+    }
+
+    .board-detail-table th {
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--muted);
+        text-align: left;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    .board-detail-table th a {
+        color: var(--muted);
+        text-decoration: none;
+    }
+
+    .board-detail-table th a:hover {
+        color: var(--accent);
+    }
+
+    .board-detail-table td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        color: var(--text);
+        vertical-align: middle;
+    }
+
+    .board-detail-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .board-detail-table tbody tr:hover {
+        background: var(--accent-soft);
+    }
+
+    .board-detail-id {
+        color: var(--muted);
+        font-size: 0.875rem;
+        text-decoration: none;
+    }
+
+    .board-detail-id:hover {
+        color: var(--accent);
+    }
+
+    .board-detail-code {
+        display: inline-block;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 3px 9px;
+        border-radius: 6px;
+        text-decoration: none;
+    }
+
+    .board-detail-code:hover {
+        filter: brightness(1.05);
+    }
+
+    .board-detail-name {
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .board-detail-name:hover {
+        color: var(--accent);
+    }
+
+    .board-detail-status {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    .board-detail-status[data-status="backlog"] { color: #64748b; }
+    .board-detail-status[data-status="in-progress"] { color: #2563eb; border-color: #2563eb; }
+    .board-detail-status[data-status="review"] { color: #d97706; border-color: #d97706; }
+    .board-detail-status[data-status="done"] { color: #16a34a; border-color: #16a34a; }
+
+    .board-detail-unassigned {
+        color: var(--muted);
+        font-style: italic;
+    }
+
+    .board-detail-edit {
+        font-size: 0.85rem;
+        color: var(--accent);
+        text-decoration: none;
+        padding: 3px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        white-space: nowrap;
+        transition: border-color 0.15s ease;
+    }
+
+    .board-detail-edit:hover {
+        border-color: var(--accent);
+    }
+
+    .board-detail-empty {
+        border: 1px dashed var(--border);
+        border-radius: 10px;
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: var(--muted);
+    }
+
+    .board-detail-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin-top: 1.5rem;
+    }
+
+    .board-detail-pagination a,
+    .board-detail-pagination .page-current,
+    .board-detail-pagination .page-disabled {
+        min-width: 36px;
+        text-align: center;
+        padding: 7px 11px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card-bg);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.9rem;
+        box-sizing: border-box;
+    }
+
+    .board-detail-pagination a:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    .board-detail-pagination .page-current {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        font-weight: 600;
+    }
+
+    .board-detail-pagination .page-disabled {
+        opacity: 0.4;
+    }
+
+    .board-detail-pagination .page-gap {
+        padding: 7px 4px;
+        opacity: 0.6;
     }
 </style>
 {% endblock %}
+
 {% block content %}
-<h1>#{{board.id}} {{board.name}} <small class="text-body-secondary fs-6">task prefix: {{ board.prefix or "TM" }}</small></h1>
-<h4>tasks on the board</h2>
-<table>
-    <thead>
-        <tr>
-            <td>id</td>
-            <td>code</td>
-            <td>name</td>
-        </tr>
-    </thead>
-    <tbody>
-    {% for task in tasks %}
-        <tr>
-            <td><a href="{{url_for('task_view.task_detail', task_code=task.code)}}">#{{ task.id }}</a></td>
-            <td>{{ task.code }}</td>
-            <td><a href="/tasks/{{task.code}}/edit/">edit</a></td>
-        </tr>
-    {% endfor %}
-    {% if not boards %}
-        <tr>
-        <td>no</td>
-        <td>tasks</td>
-        <td>yet</td>
-    </tr>
-    {% endif %}
-</tbody>
-</table>
+{% set status_names = {'backlog': 'Buglog', 'in-progress': 'In Progress', 'review': 'Review', 'done': 'Done'} %}
+<div class="board-detail-page">
+    <div class="board-detail-wrap">
+        <div class="board-detail-card">
+            <div class="board-detail-toolbar">
+                <a class="board-detail-back" href="{{ url_for('board_view.boards') }}">&larr; all boards</a>
+                <span class="board-detail-prefix">prefix: {{ board.prefix or "TM" }}</span>
+            </div>
+
+            <div class="board-detail-header">
+                <h1 class="board-detail-title">{{ board.name }} <small class="board-detail-count" style="font-size: 1rem; font-weight: 400;">#{{ board.id }}</small></h1>
+            </div>
+            <p class="board-detail-count">
+                {{ pagination.total }} {{ "task" if pagination.total == 1 else "tasks" }}
+                {% if q or user_id %}(filtered){% endif %}
+            </p>
+
+            <form class="board-detail-filters" method="GET" action="{{ url_for('board_view.board_detail', board_id=board.id) }}">
+                <div class="board-detail-search">
+                    <input class="board-detail-input" type="text" name="q" value="{{ q }}" placeholder="Search by name&hellip;">
+                </div>
+                <select class="board-detail-select" name="user">
+                    <option value="">All users</option>
+                    {% for u in users %}
+                    <option value="{{ u.id }}" {% if user_id == u.id %}selected{% endif %}>{{ u.username }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="board-detail-submit">Apply</button>
+                {% if q or user_id %}
+                <a class="board-detail-reset" href="{{ url_for('board_view.board_detail', board_id=board.id) }}">reset</a>
+                {% endif %}
+            </form>
+
+            {% if tasks %}
+            <div class="board-detail-table-wrap">
+                <table class="board-detail-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>
+                                <a href="{{ url_for('board_view.board_detail', board_id=board.id, q=q or None, user=user_id or None, sort='desc' if sort == 'asc' else 'asc') }}">
+                                    code {{ "↑" if sort == "asc" else "↓" }}
+                                </a>
+                            </th>
+                            <th>name</th>
+                            <th>status</th>
+                            <th>created by</th>
+                            <th>assigned to</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for task in tasks %}
+                        <tr>
+                            <td><a class="board-detail-id" href="{{ url_for('task_view.task_detail', task_code=task.code) }}">#{{ task.id }}</a></td>
+                            <td><a class="board-detail-code" href="{{ url_for('task_view.task_detail', task_code=task.code) }}">{{ task.code }}</a></td>
+                            <td><a class="board-detail-name" href="{{ url_for('task_view.task_detail', task_code=task.code) }}">{{ task.name }}</a></td>
+                            <td><span class="board-detail-status" data-status="{{ task.status }}">{{ status_names.get(task.status, task.status) }}</span></td>
+                            <td>{{ task.created_by.username if task.created_by else 'unknown' }}</td>
+                            <td>
+                                {% if task.assigned_to %}
+                                {{ task.assigned_to.username }}
+                                {% else %}
+                                <span class="board-detail-unassigned">unassigned</span>
+                                {% endif %}
+                            </td>
+                            <td><a class="board-detail-edit" href="{{ url_for('task_view.task_edit', task_code=task.code) }}">edit</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="board-detail-empty">
+                {% if q or user_id %}
+                No tasks match the current filters.
+                {% else %}
+                No tasks on this board yet.
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if pagination.pages > 1 %}
+            <nav class="board-detail-pagination" aria-label="tasks pagination">
+                {% macro page_url(p) %}{{ url_for('board_view.board_detail', board_id=board.id, page=p, q=q or None, user=user_id or None, sort=sort) }}{% endmacro %}
+                {% if pagination.has_prev %}
+                <a href="{{ page_url(pagination.prev_num) }}">&laquo; Prev</a>
+                {% else %}
+                <span class="page-disabled">&laquo; Prev</span>
+                {% endif %}
+
+                {% for p in pagination.iter_pages() %}
+                    {% if p %}
+                        {% if p == pagination.page %}
+                        <span class="page-current">{{ p }}</span>
+                        {% else %}
+                        <a href="{{ page_url(p) }}">{{ p }}</a>
+                        {% endif %}
+                    {% else %}
+                    <span class="page-gap">&hellip;</span>
+                    {% endif %}
+                {% endfor %}
+
+                {% if pagination.has_next %}
+                <a href="{{ page_url(pagination.next_num) }}">Next &raquo;</a>
+                {% else %}
+                <span class="page-disabled">Next &raquo;</span>
+                {% endif %}
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}
