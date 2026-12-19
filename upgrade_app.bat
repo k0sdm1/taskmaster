@@ -37,4 +37,3 @@ if errorlevel 1 (
 )
 
 echo [upgrade] done
-pause
