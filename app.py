@@ -360,6 +360,12 @@ def _board_id_from_payload(payload: dict):
 
 @app.route("/")
 def index():
+    # Landing page: what TaskMaster is and what it can do.
+    return render_template("index.html")
+
+
+@app.route("/kanban-legacy/")
+def kanban_legacy():
     # Legacy board. The main board lives at /kanban/.
     print(request.args)
     context = {}
@@ -378,7 +384,7 @@ def index():
     # user_tasks = Task.query.filter(User.id==1).all()
     # print(user_tasks)
 
-    response = make_response(render_template("index.html", context=context))
+    response = make_response(render_template("kanban_legacy.html", context=context))
 
     return response
 

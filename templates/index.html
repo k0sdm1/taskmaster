@@ -1,456 +1,190 @@
-
 {% extends "base.html" %}
-{% block title %}TaskMaster (legacy board){% endblock %}
+{% block title %}TaskMaster — kanban, users &amp; API{% endblock %}
+
 {% block head %}
-  {{ super() }}
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    
     <style>
-        :root {
-            --bg-color: #f8fafc;
-            --column-bg: #f1f5f9;
-            --card-bg: #ffffff;
-            --text-main: #1e293b;
-            --text-muted: #64748b;
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --border-color: #e2e8f0;
-            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
-            margin: 0;
-            height: 100%;
-            overflow: hidden;
+        .home-page {
+            --accent: #2563eb;
+            --accent-soft: rgba(37, 99, 235, 0.12);
+            --muted: #64748b;
         }
 
-        body {
-            background-color: var(--bg-color);
-            font-family: 'Inter', sans-serif;
-            color: var(--text-main);
-            margin: 0;
-            padding: 20px;
+        [data-theme="dark"] .home-page {
+            --accent: #5c9eff;
+            --accent-soft: rgba(92, 158, 255, 0.12);
+            --muted: #aaaaaa;
         }
 
-        /* ===== KANBAN BOARD LAYOUT ===== */
-        .kanban-board {
-            display: flex;
-            gap: 1.5rem;
-            align-items: stretch;
-            overflow-x: auto;
-            padding-bottom: 1rem;
-            height: calc(100vh - 80px);
+        .home-wrap {
+            max-width: 860px;
+            margin: 2.5rem auto;
+            padding: 0 1rem;
         }
 
-        .column-wrapper {
-            flex: 0 0 320px;
-            display: flex;
-            flex-direction: column;
-            /* All columns stretch to the height of the tallest one */
-            height: 100%;
-            min-height: 0;
+        .home-hero {
+            text-align: center;
+            margin-bottom: 2.5rem;
         }
 
-        .column-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.5rem 0.25rem 1rem 0.25rem;
-            /* Fixed at top of the board, not just the column */
-            position: sticky;
-            top: 0;
-            background-color: var(--bg-color);
-            z-index: 10;
-            border-bottom: 1px solid var(--border-color);
-            margin-bottom: 0.75rem;
-            flex-shrink: 0;
+        .home-hero h1 {
+            font-size: 2.25rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin: 0 0 0.75rem 0;
+            color: var(--text);
         }
 
-        .column-title {
-            font-size: 0.875rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            margin: 0;
+        .home-hero p {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: var(--muted);
+            max-width: 560px;
+            margin: 0 auto;
         }
 
-        .task-count {
-            background: var(--border-color);
-            color: var(--text-muted);
-            padding: 2px 8px;
+        .home-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .home-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
             border-radius: 12px;
-            font-size: 0.75rem;
-        }
-
-        /* ===== TASK LIST (COLUMN BODY) ===== */
-        .task-list {
-            background-color: var(--column-bg);
-            border-radius: 2px;
-            padding: 0.75rem;
-            min-height: 150px;
-            flex-grow: 1;
-            transition: all 0.2s ease;
-            border: 2px solid transparent;
+            padding: 1.5rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
             display: flex;
             flex-direction: column;
-            overflow-y: auto;
+            gap: 0.5rem;
         }
 
-        .task-list.drag-over {
-            background-color: #e2e8f0;
-            border: 2px dashed var(--primary);
+        .home-card h2 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin: 0;
+            color: var(--text);
         }
 
-        /* ===== CARD STYLING ===== */
-        .task-card {
-            background-color: var(--card-bg);
-            border-radius: 2px;
-            padding: 1rem;
-            margin-bottom: 0.75rem;
-            box-shadow: var(--shadow);
-            cursor: grab;
-            transition: all 0.2s ease;
-            border: 1px solid var(--border-color);
-            user-select: none;
-            position: relative;
-            flex-shrink: 0;
+        .home-card p {
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: var(--muted);
+            margin: 0;
+            flex-grow: 1;
         }
 
-        .task-card:hover {
-            box-shadow: var(--shadow-lg);
-            transform: translateY(-2px);
-            border-color: var(--primary);
-        }
-
-        .task-card.dragging {
-            opacity: 0.4;
-            transform: scale(0.95);
-        }
-
-        .task-code {
+        .home-card a {
+            align-self: flex-start;
             display: inline-block;
-            font-size: 0.7rem;
-            font-weight: 600;
-            color: var(--primary);
-            background: #eff6ff;
-            padding: 2px 6px;
-            border-radius: 4px;
-            margin-bottom: 0.5rem;
-        }
-
-        .task-name {
-            font-size: 0.9375rem;
-            font-weight: 500;
-            line-height: 1.5;
-        }
-
-        /* ===== CONTEXT MENU ===== */
-        #context-menu {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            background: white;
-            min-width: 160px;
-            box-shadow: var(--shadow-lg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 5px 0;
-            animation: menuAppear 0.1s ease-out;
-        }
-
-        @keyframes menuAppear {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-
-        .menu-item {
-            padding: 10px 16px;
             font-size: 0.875rem;
-            color: var(--text-main);
-            cursor: pointer;
-            transition: background 0.2s;
-            display: flex;
-            align-items: center;
+            font-weight: 600;
+            color: var(--accent);
+            background: var(--accent-soft);
+            text-decoration: none;
+            padding: 6px 14px;
+            border-radius: 8px;
+            transition: filter 0.15s ease;
         }
 
-        .menu-item:hover {
-            background-color: #f1f5f9;
-            color: var(--primary);
+        .home-card a:hover {
+            filter: brightness(0.92);
         }
 
-        .menu-item i {
-            margin-right: 10px;
-            font-size: 0.8rem;
+        [data-theme="dark"] .home-card a:hover {
+            filter: brightness(1.15);
         }
 
-        .menu-separator {
-            height: 1px;
-            background-color: var(--border-color);
-            margin: 5px 0;
+        .home-footer-links {
+            text-align: center;
+            margin-top: 2.5rem;
+            font-size: 0.9rem;
+            color: var(--muted);
         }
 
-        .upper-panel {
-            display: inline-flex;
-            gap: 20px;
+        .home-footer-links a {
+            color: var(--accent);
+            text-decoration: none;
         }
 
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .home-footer-links a:hover {
+            text-decoration: underline;
+        }
     </style>
 {% endblock %}
 
 {% block content %}
-<div class="upper-panel">
-    <form action="/tasks/create/">
-        {% if context.current_board %}
-            <input type="hidden" name="current_board" value="{{ context.current_board }}">
-        {% endif %}
-        <input type="submit" value="create task" />
-    </form>
-    <label for="slct-current-board">select board</label>
-    <select name="current_board" id="slct-current-board">
-        <option value="" {% if not context.current_board %} selected {% endif %}>no board</option>
-
-        {% for board in context.boards %}
-            <option value="{{ board.id }}" {% if context.current_board == board.id %} selected {% endif %}>{{ board.name }}</option>
-        {% endfor %}
-    </select>
-    <form action="/boards/">
-        <input type="submit" value="all boards"/>
-    </form>
-    <form action="/kanban/">
-        <input type="submit" value="open new board"/>
-    </form>
-</div>
-<div class="kanban-board">
-    <!-- Columns -->
-    {% set columns = [('col-backlog', 'Backlog'), ('col-in-progress', 'In Progress'), ('col-review', 'Review'), ('col-done', 'Done')] %}
-    {% for col_id, col_name in context.columns %}
-    <div class="column-wrapper" id="{{ col_id }}">
-        <div class="column-header">
-            <h4 class="column-title">{{ col_name }}</h4>
-            <span class="task-count">0</span>
+<div class="home-page">
+    <div class="home-wrap">
+        <div class="home-hero">
+            <h1>TaskMaster</h1>
+            <p>
+                A self-hosted kanban task tracker. Organize work into boards and
+                drag tasks through the columns, manage user accounts, and drive
+                everything programmatically through a JSON REST API.
+            </p>
         </div>
-        <div class="task-list" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="removeHighlight(event)"
-        data-task-list-code="{{ col_id }}">
 
-            {% for task in context.tasks %}
-                {% if col_id == task.status %}
-                    <div
-                    class="task-card" draggable="true"
-                    ondragstart="drag(event)"
-                    id="card{{ task.id }}"
-                    onclick="openTaskDetail('{{ task.code }}')"
-                    data-task-code="{{ task.code }}"
-                    data-task-position="{{ task.position }}"
-                    >
-                        <div class="task-code">{{ task.code }}</div>
-                        <div class="task-name">{{ task.name }}</div>
-                    </div>                    
+        <div class="home-grid">
+            <div class="home-card">
+                <h2>Kanban board</h2>
+                <p>
+                    Drag tasks between Buglog, In Progress, Review, Done and
+                    Holy Shit! columns. Filter the board, or show only your own
+                    tasks.
+                </p>
+                <a href="{{ url_for('kanban') }}">Open the board</a>
+            </div>
+
+            <div class="home-card">
+                <h2>Boards</h2>
+                <p>
+                    Group tasks into separate boards. Each board gets its own
+                    task code prefix, e.g. <code>TMP-12</code>.
+                </p>
+                <a href="{{ url_for('board_view.boards') }}">Browse boards</a>
+            </div>
+
+            <div class="home-card">
+                <h2>Users</h2>
+                <p>
+                    Register an account, log in, and get your own task list.
+                    Admins manage users from the admin panel.
+                </p>
+                {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('admin') }}">Admin panel</a>
+                {% else %}
+                    <a href="{{ url_for('register') }}">Register</a>
+                    <a href="{{ url_for('login') }}">Log in</a>
                 {% endif %}
-            {% endfor %}
+            </div>
+
+            <div class="home-card">
+                <h2>REST API</h2>
+                <p>
+                    Create boards and tasks, move them between columns and
+                    boards — all available as JSON under <code>/api/v1/</code>.
+                </p>
+                <a href="{{ url_for('api_index') }}">API document</a>
+            </div>
+
+            <div class="home-card">
+                <h2>API tokens</h2>
+                <p>
+                    Personal bearer tokens authenticate API clients as you.
+                    Create, view and revoke tokens in your profile.
+                </p>
+                {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('tokens_page') }}">Manage tokens</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}">Log in to manage</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="home-footer-links">
+            <a href="{{ url_for('kanban_legacy') }}">Legacy board</a>
         </div>
     </div>
-    {% endfor %}
 </div>
-
-<!-- Custom Context Menu -->
-<div id="context-menu">
-    <div class="menu-item" onclick="handleMenuAction('top')">Move to Top</div>
-    <div class="menu-item" onclick="handleMenuAction('bottom')">Move to Bottom</div>
-    <div class="menu-separator"></div>
-    <div class="menu-item" onclick="handleMenuAction('delete')" style="color: #ef4444;">Delete (Demo)</div>
-</div>
-
-<script>
-    let currentContextCard = null;
-
-    // 1. CONTEXT MENU LOGIC
-    document.addEventListener('contextmenu', function(e) {
-        const card = e.target.closest('.task-card');
-        
-        if (card) {
-            e.preventDefault();
-            currentContextCard = card;
-            showContextMenu(e.pageX, e.pageY);
-        } else {
-            hideContextMenu();
-        }
-    });
-
-    document.addEventListener('click', function() {
-        hideContextMenu();
-    });
-
-    function showContextMenu(x, y) {
-        const menu = document.getElementById('context-menu');
-        menu.style.display = 'block';
-        menu.style.left = x + 'px';
-        menu.style.top = y + 'px';
-    }
-
-    function hideContextMenu() {
-        document.getElementById('context-menu').style.display = 'none';
-    }
-
-    function handleMenuAction(action) {
-        if (!currentContextCard) return;
-
-        const list = currentContextCard.parentElement;
-
-        if (action === 'top') {
-            list.prepend(currentContextCard);
-        } else if (action === 'bottom') {
-            list.appendChild(currentContextCard);
-        } else if (action === 'delete') {
-            currentContextCard.remove();
-        }
-
-        updateCounts();
-        hideContextMenu();
-    }
-
-    var draggedPreviousTaskCode = null;
-    var draggedNextTaskCode = null;
-
-    // 2. DRAG AND DROP LOGIC
-    function drag(ev) {
-        ev.dataTransfer.setData("text", ev.target.id);
-        setTimeout(() => ev.target.classList.add('dragging'), 0);
-        if (ev.target.previousElementSibling) {
-            draggedPreviousTaskCode = ev.target.previousElementSibling.dataset.taskCode;
-        } else {
-            draggedPreviousTaskCode = null;
-        }
-        if (ev.target.nextElementSibling) {
-            draggedNextTaskCode = ev.target.nextElementSibling.dataset.taskCode;
-        } else {
-            draggedNextTaskCode = null;
-        }
-        // console.log(`draggedPreviousTaskCode: ${draggedPreviousTaskCode}`);
-        // console.log(`draggedNextTaskCode: ${draggedNextTaskCode}`);
-        
-    }
-
-    document.addEventListener("dragend", function(event) {
-        event.target.classList.remove('dragging');
-    });
-
-    function allowDrop(ev) {
-        ev.preventDefault();
-        let target = ev.target;
-        while (target && !target.classList.contains('task-list')) {
-            target = target.parentElement;
-        }
-        if (target) target.classList.add('drag-over');
-    }
-
-    function removeHighlight(ev) {
-        let target = ev.target;
-        while (target && !target.classList.contains('task-list')) {
-            target = target.parentElement;
-        }
-        if (target) target.classList.remove('drag-over');
-    }
-
-    function drop(ev) {
-        ev.preventDefault();
-        const data = ev.dataTransfer.getData("text");
-        const draggedElement = document.getElementById(data);
-
-        let target = ev.target;
-        while (target && !target.classList.contains('task-list')) {
-            target = target.parentElement;
-        }
-
-        if (!target || !draggedElement) return;
-        target.classList.remove('drag-over');
-
-        let closestCard = ev.target;
-        while (closestCard && !closestCard.classList.contains('task-card')) {
-            closestCard = closestCard.parentElement;
-        }
-
-        if (closestCard) {
-            const rect = closestCard.getBoundingClientRect();
-            const midpoint = rect.top + rect.height / 2;
-            if (ev.clientY < midpoint) {
-                target.insertBefore(draggedElement, closestCard);
-            } else {
-                target.insertBefore(draggedElement, closestCard.nextSibling);
-            }
-        } else {
-            target.appendChild(draggedElement);
-        }
-        updateCounts();
-        dropCardToList(draggedElement, target);
-    }
-
-    async function dropCardToList(card, list) {
-        const previousTask = card.previousElementSibling;
-        const nextTask = card.nextElementSibling;
-
-        const previousTaskCode = previousTask ? previousTask.dataset.taskCode : null;
-        const nextTaskCode = nextTask ? nextTask.dataset.taskCode : null;
-
-        const previousTaskPosition = previousTask ? previousTask.dataset.taskPosition : null;
-        const nextTaskPosition = nextTask ? nextTask.dataset.taskPosition : null;
-
-        // console.log(`previousTast: ${previousTaskCode}`);
-        // console.log(`nextTask: ${nextTaskCode}`);
-        // console.log(`draggedPreviousTaskCode: ${draggedPreviousTaskCode}`);
-        // console.log(`draggedNextTaskCode: ${draggedNextTaskCode}`);
-        // alert(`previous: ${previousTast.dataset.taskCode}, next: ${nextTask.dataset.taskCode}`);
-        const updateTaskUrl = "{{ url_for('api_update_task') }}";
-        const result = await fetch(
-            updateTaskUrl,
-            {
-                method: "POST",
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    code: card.dataset.taskCode,
-                    status: list.dataset.taskListCode,
-                    new_previous_task_code: previousTaskCode,
-                    new_next_task_code: nextTaskCode,
-                    dragged_prev_task_code: draggedPreviousTaskCode,
-                    dragged_next_task_code:  draggedNextTaskCode,
-                    previous_task_position: previousTaskPosition,
-                    next_task_position: nextTaskPosition,
-
-                })
-            }
-        );
-        const json = await result.json();
-    }
-
-    // 3. UTILS
-    function updateCounts() {
-        document.querySelectorAll('.column-wrapper').forEach(col => {
-            const count = col.querySelector('.task-list').children.length;
-            col.querySelector('.task-count').innerText = count;
-        });
-    }
-
-    function openTaskDetail(task_code) {
-        const baseUrl = "{{ url_for('task_view.task_detail', task_code='PLACEHOLDER') }}";
-        const finalUrl = baseUrl.replace('PLACEHOLDER', task_code);
-        window.open(finalUrl, '_blank');
-    }
-
-    const selectorCurrentBoard = document.getElementById("slct-current-board");
-    selectorCurrentBoard.addEventListener("change", select_current_board);
-
-    function select_current_board(event) {
-        const index_url = "{{ url_for('index') }}";
-        if (!event.target.value) {
-          window.location.href = index_url;
-          return;
-        }
-        const board_query = `${index_url}?board=${event.target.value}`;        
-        window.location.href = board_query;
-    }
-
-    document.addEventListener("DOMContentLoaded", updateCounts);
-</script>
 {% endblock %}
