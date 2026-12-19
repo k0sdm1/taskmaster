@@ -30,19 +30,34 @@
 
     <div class="mb-3">
         {{ form.board_id.label(class="form-label fw-semibold") }}
-        {{ form.board_id(class="form-control form-control-lg", placeholder="") }}
+        {{ form.board_id(class="form-control form-control-lg", placeholder="", id="form-board-field") }}
         {% if form.board_id.errors %}
             {% for error in form.board_id.errors %}
                 <small class="text-danger">{{ error }}</small>
             {% endfor %}
         {% endif %}
+        <small class="form-text text-muted" id="next-code-hint"></small>
     </div>
-    
+
     <!-- Submit Button -->
     <div class="d-grid">
         {{ form.submit(class="btn btn-primary btn-lg rounded-pill shadow-sm") }}
     </div>
 
 </form>
-    
+
+<script>
+    const boardNextCodes = {{ next_codes | tojson }};
+    const boardField = document.getElementById("form-board-field");
+    const nextCodeHint = document.getElementById("next-code-hint");
+
+    function updateNextCodeHint() {
+        const nextCode = boardNextCodes[boardField.value];
+        nextCodeHint.textContent = nextCode ? "next task code: " + nextCode : "";
+    }
+
+    boardField.addEventListener("change", updateNextCodeHint);
+    updateNextCodeHint();
+</script>
+
 {% endblock %}

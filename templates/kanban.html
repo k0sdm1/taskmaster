@@ -1,16 +1,29 @@
 {% extends "base.html" %}
-{% block title %}kanban{% endblock %}
+{% block title %}TaskMaster{% endblock %}
 {% block head %}
     <style>
         :root {
+            /* Dark palette (default) */
             --bg-darkest: #121212;
             --bg-dark: #1e1e1e;
             --bg-medium: #2d2d2d;
             --bg-light: #383838;
             --border-color: #444444;
             --text-primary: #e0e0e0;
+            --text-muted: #aaaaaa;
             --accent: #5c9eff;
             --board-padding: 20px; /* Centralized padding variable */
+        }
+
+        [data-theme="light"] {
+            --bg-darkest: #eef2f7;
+            --bg-dark: #ffffff;
+            --bg-medium: #e3e9f0;
+            --bg-light: #d6dee8;
+            --border-color: #bfc9d6;
+            --text-primary: #1e293b;
+            --text-muted: #64748b;
+            --accent: #2563eb;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -19,7 +32,7 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-darkest);
             color: var(--text-primary);
-            overflow: hidden; 
+            overflow: hidden;
         }
 
         .main-container {
@@ -33,8 +46,13 @@
             background-color: var(--bg-dark);
             border-bottom: 1px solid var(--border-color);
             display: flex;
+            align-items: center;
             gap: 15px;
             z-index: 100;
+        }
+
+        .upper-panel form {
+            display: contents;
         }
 
         .upper-panel button {
@@ -49,15 +67,44 @@
 
         .upper-panel button:hover { background-color: #4a8eeb; }
 
+        .upper-panel label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .upper-panel select {
+            background-color: var(--bg-medium);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px 10px;
+            font-size: 0.875rem;
+            cursor: pointer;
+        }
+
+        .upper-panel a.upper-link {
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 0.875rem;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        .upper-panel a.upper-link:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
         .columns {
             display: flex;
             gap: 20px;
             /* Top padding removed from here to prevent the sticky header gap */
             padding: 0px var(--board-padding) var(--board-padding) var(--board-padding);
-            flex: 1; 
-            overflow-x: auto; 
-            overflow-y: auto; 
-            align-items: flex-start; 
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: auto;
+            align-items: flex-start;
             background-color: var(--bg-darkest);
         }
 
@@ -84,17 +131,29 @@
             border-bottom: 1px solid var(--border-color);
             border-top-left-radius: 8px;
             border-top-right-radius: 8px;
-            color: #fff;
+            color: var(--text-primary);
             position: sticky;
-            /* Sticks exactly at the top of the scroll area, 
+            /* Sticks exactly at the top of the scroll area,
                eliminating the gap where tasks could peek through */
-            top: 0; 
+            top: 0;
             z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-count {
+            background: var(--bg-dark);
+            color: var(--text-muted);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
         }
 
         .task-list {
             padding: 10px;
-            flex: 1; 
+            flex: 1;
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -119,12 +178,108 @@
             transition: transform 0.1s, box-shadow 0.1s;
         }
 
-        .task-card:hover { border-color: #666; }
+        .task-card:hover { border-color: var(--accent); }
         .task-card:active { cursor: grabbing; }
 
         .task-card.dragging {
             opacity: 0.4;
             transform: scale(0.98);
+        }
+
+        .task-code {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--accent);
+            background: rgba(92, 158, 255, 0.12);
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-bottom: 0.5rem;
+        }
+
+        .task-name {
+            font-size: 0.9375rem;
+            line-height: 1.5;
+        }
+
+        .task-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .task-author {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .task-board-chip {
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            padding: 1px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .task-menu {
+            position: fixed;
+            z-index: 1000;
+            min-width: 190px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+            padding: 6px;
+        }
+
+        .task-menu-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            padding: 8px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+
+        .task-menu-item:hover:not(:disabled) {
+            background-color: var(--bg-medium);
+        }
+
+        .task-menu-item:disabled {
+            color: var(--text-muted);
+            cursor: default;
+        }
+
+        .task-menu-divider {
+            border-top: 1px solid var(--border-color);
+            margin: 6px 0;
+        }
+
+        .task-menu-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            padding: 2px 10px 6px;
+        }
+
+        .task-menu select {
+            width: 100%;
+            background-color: var(--bg-medium);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 6px 8px;
+            font-size: 0.875rem;
+            cursor: pointer;
         }
 
         .drop-placeholder {
@@ -138,47 +293,66 @@
 {% block content %}
 <div class="main-container">
     <div class="upper-panel">
-        <button>+ Add Task</button>
-        <button onclick="addColumn()">+ Add Column</button>
+        <form action="/tasks/create/">
+            {% if context.current_board %}
+                <input type="hidden" name="current_board" value="{{ context.current_board }}">
+            {% endif %}
+            <button type="submit">+ Add Task</button>
+        </form>
+        <label for="slct-current-board">select board</label>
+        <select name="current_board" id="slct-current-board">
+            <option value="" {% if not context.current_board %} selected {% endif %}>no board</option>
+            {% for board in context.boards %}
+                <option value="{{ board.id }}" {% if context.current_board == board.id %} selected {% endif %}>{{ board.name }}</option>
+            {% endfor %}
+        </select>
+        <a class="upper-link" href="{{ url_for('board_view.boards') }}">all boards</a>
+        <a class="upper-link" href="{{ url_for('index') }}">legacy board</a>
     </div>
-    
+
     <div class="columns" id="board">
+        {% for col_id, col_name in context.columns %}
         <div class="column">
-            <div class="column-header">To Do</div>
-            <div class="task-list">
-                <div class="task-card" draggable="true">Research competitors</div>
-                <div class="task-card" draggable="true">Design wireframes</div>
+            <div class="column-header">
+                <span>{{ col_name }}</span>
+                <span class="task-count" data-count-for="{{ col_id }}">0</span>
+            </div>
+            <div class="task-list" data-task-list-code="{{ col_id }}">
+                {% for task in context.tasks %}
+                    {% if col_id == task.status %}
+                    <div
+                        class="task-card" draggable="true"
+                        id="card{{ task.id }}"
+                        onclick="openTaskDetail('{{ task.code }}')"
+                        data-task-code="{{ task.code }}"
+                        data-task-position="{{ task.position }}"
+                    >
+                        <div class="task-code">{{ task.code }}</div>
+                        <div class="task-name">{{ task.name }}</div>
+                        <div class="task-meta">
+                            <span class="task-author">{{ task.created_by.username if task.created_by else 'unknown' }}</span>
+                            <span class="task-board-chip">{{ task.board.name if task.board else 'no board' }}</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                {% endfor %}
             </div>
         </div>
-
-        <div class="column">
-            <div class="column-header">In Progress</div>
-            <div class="task-list">
-                <div class="task-card" draggable="true">Develop API endpoints</div>
-            </div>
-        </div>
-
-        <div class="column">
-            <div class="column-header">Review</div>
-            <div class="task-list">
-                <div class="task-card" draggable="true">Code review for UI</div>
-            </div>
-        </div>
-
-        <!-- This is the Tallest Column -->
-        <div class="column">
-            <div class="column-header">Done</div>
-            <div class="task-list">
-                <div class="task-card" draggable="true">Project kickoff</div>
-                <div class="task-card" draggable="true">Requirements gathering</div>
-                <div class="task-card" draggable="true">Environment setup</div>
-                <div class="task-card" draggable="true">Architecture design</div>
-                <div class="task-card" draggable="true">Initial prototype</div>
-                <div class="task-card" draggable="true">Stakeholder approval</div>
-                <div class="task-card" draggable="true">Sprint planning</div>
-            </div>
-        </div>
+        {% endfor %}
     </div>
+</div>
+
+<div class="task-menu" id="task-menu" hidden>
+    <button type="button" class="task-menu-item" id="task-menu-up">Move up</button>
+    <button type="button" class="task-menu-item" id="task-menu-down">Move down</button>
+    <div class="task-menu-divider"></div>
+    <div class="task-menu-label">Move to column</div>
+    <select id="task-menu-column">
+        <option value="">select column...</option>
+        {% for col_id, col_name in context.columns %}
+        <option value="{{ col_id }}">{{ col_name }}</option>
+        {% endfor %}
+    </select>
 </div>
 
 <script>
@@ -186,6 +360,8 @@
     let originalParent = null;
     let originalNextSibling = null;
     let wasDropped = false;
+    let draggedPreviousTaskCode = null;
+    let draggedNextTaskCode = null;
 
     const board = document.getElementById('board');
     const placeholder = document.createElement('div');
@@ -194,20 +370,20 @@
     // CRITICAL FUNCTION: Syncs the height of all columns to the tallest one
     function updateColumnHeights() {
         const columns = board.querySelectorAll('.column');
-        
+
         // Temporarily reset heights to measure natural content size
         columns.forEach(col => col.style.height = 'auto');
-        
+
         // Start with the visible height of the board
         let maxHeight = board.clientHeight;
-        
+
         // Find the absolute tallest column based on content
         columns.forEach(col => {
             if (col.scrollHeight > maxHeight) {
                 maxHeight = col.scrollHeight;
             }
         });
-        
+
         // Apply the max height to ALL columns.
         // This causes the inner .task-list (with flex: 1) to stretch to the bottom.
         columns.forEach(col => {
@@ -215,26 +391,26 @@
         });
     }
 
-    function addColumn() {
-        const col = document.createElement('div');
-        col.className = 'column';
-        col.innerHTML = `
-            <div class="column-header">New Column</div>
-            <div class="task-list">
-                <div class="task-card" draggable="true">New Task</div>
-            </div>
-        `;
-        board.appendChild(col);
-        updateColumnHeights(); // Recalculate immediately
-    }
-
     // Event Delegation for DnD
     board.addEventListener('dragstart', (e) => {
-        if (e.target.classList.contains('task-card')) {
-            draggedItem = e.target;
+        const card = e.target.closest('.task-card');
+        if (card) {
+            draggedItem = card;
             originalParent = draggedItem.parentNode;
             originalNextSibling = draggedItem.nextSibling;
             wasDropped = false;
+
+            if (draggedItem.previousElementSibling) {
+                draggedPreviousTaskCode = draggedItem.previousElementSibling.dataset.taskCode;
+            } else {
+                draggedPreviousTaskCode = null;
+            }
+            if (draggedItem.nextElementSibling) {
+                draggedNextTaskCode = draggedItem.nextElementSibling.dataset.taskCode;
+            } else {
+                draggedNextTaskCode = null;
+            }
+
             e.dataTransfer.effectAllowed = 'move';
             setTimeout(() => draggedItem.classList.add('dragging'), 0);
         }
@@ -243,7 +419,7 @@
     board.addEventListener('dragend', (e) => {
         if (draggedItem) {
             draggedItem.classList.remove('dragging');
-            
+
             // If the user dropped outside a valid column, return to original position
             if (!wasDropped) {
                 if (originalNextSibling) {
@@ -252,21 +428,22 @@
                     originalParent.appendChild(draggedItem);
                 }
             }
-            
+
             // Clean up placeholder if left behind
             if (placeholder.parentNode) {
                 placeholder.parentNode.removeChild(placeholder);
             }
-            
+
             draggedItem = null;
         }
         document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+        updateCounts();
     });
 
     board.addEventListener('dragover', (e) => {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
-        
+
         const column = e.target.closest('.column');
         if (!column) return;
 
@@ -274,7 +451,7 @@
         taskList.classList.add('drag-over');
 
         const afterElement = getDragAfterElement(taskList, e.clientY);
-        
+
         if (afterElement == null) {
             taskList.appendChild(placeholder);
         } else {
@@ -296,23 +473,27 @@
         e.preventDefault();
         wasDropped = true;
         if (draggedItem) {
+            const taskList = e.target.closest('.column')?.querySelector('.task-list');
             if (placeholder.parentNode) {
                 placeholder.parentNode.replaceChild(draggedItem, placeholder);
             }
+            if (taskList) {
+                persistCardMove(draggedItem, taskList, draggedPreviousTaskCode, draggedNextTaskCode);
+            }
         }
         document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
-        
+
         // Recalculate heights after drop in case the tallest column changed
         setTimeout(updateColumnHeights, 0);
     });
 
     function getDragAfterElement(taskList, y) {
         const draggableElements = [...taskList.querySelectorAll('.task-card:not(.dragging)')];
-        
+
         return draggableElements.reduce((closest, child) => {
             const box = child.getBoundingClientRect();
             const offset = y - box.top - box.height / 2;
-            
+
             if (offset < 0 && offset > closest.offset) {
                 return { offset: offset, element: child };
             } else {
@@ -321,11 +502,168 @@
         }, { offset: Number.NEGATIVE_INFINITY }).element;
     }
 
+    async function persistCardMove(card, list, draggedPrevCode, draggedNextCode) {
+        const previousTask = card.previousElementSibling;
+        const nextTask = card.nextElementSibling;
+
+        const previousTaskCode = previousTask ? previousTask.dataset.taskCode : null;
+        const nextTaskCode = nextTask ? nextTask.dataset.taskCode : null;
+
+        const previousTaskPosition = previousTask ? previousTask.dataset.taskPosition : null;
+        const nextTaskPosition = nextTask ? nextTask.dataset.taskPosition : null;
+
+        const updateTaskUrl = "{{ url_for('api_update_task') }}";
+        const result = await fetch(
+            updateTaskUrl,
+            {
+                method: "POST",
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    code: card.dataset.taskCode,
+                    status: list.dataset.taskListCode,
+                    new_previous_task_code: previousTaskCode,
+                    new_next_task_code: nextTaskCode,
+                    dragged_prev_task_code: draggedPrevCode,
+                    dragged_next_task_code: draggedNextCode,
+                    previous_task_position: previousTaskPosition,
+                    next_task_position: nextTaskPosition,
+                })
+            }
+        );
+        return await result.json();
+    }
+
+    function updateCounts() {
+        board.querySelectorAll('.column').forEach(col => {
+            const count = col.querySelector('.task-list').querySelectorAll('.task-card').length;
+            col.querySelector('.task-count').innerText = count;
+        });
+    }
+
+    function openTaskDetail(task_code) {
+        const baseUrl = "{{ url_for('task_view.task_detail', task_code='PLACEHOLDER') }}";
+        const finalUrl = baseUrl.replace('PLACEHOLDER', task_code);
+        window.open(finalUrl, '_blank');
+    }
+
+    // Right-click task settings menu
+    const taskMenu = document.getElementById('task-menu');
+    const taskMenuUp = document.getElementById('task-menu-up');
+    const taskMenuDown = document.getElementById('task-menu-down');
+    const taskMenuColumn = document.getElementById('task-menu-column');
+    let menuCard = null;
+
+    board.addEventListener('contextmenu', (e) => {
+        const card = e.target.closest('.task-card');
+        if (!card) return;
+        e.preventDefault();
+        openTaskMenu(card, e.clientX, e.clientY);
+    });
+
+    function openTaskMenu(card, x, y) {
+        menuCard = card;
+        const currentList = card.closest('.task-list');
+        [...taskMenuColumn.options].forEach(opt => {
+            opt.disabled = opt.value === currentList.dataset.taskListCode;
+        });
+        taskMenuColumn.value = '';
+        taskMenuUp.disabled = !card.previousElementSibling;
+        taskMenuDown.disabled = !card.nextElementSibling;
+
+        taskMenu.hidden = false;
+        const menuWidth = taskMenu.offsetWidth;
+        const menuHeight = taskMenu.offsetHeight;
+        const left = Math.min(Math.max(8, x), window.innerWidth - menuWidth - 8);
+        const top = Math.min(Math.max(8, y), window.innerHeight - menuHeight - 8);
+        taskMenu.style.left = `${left}px`;
+        taskMenu.style.top = `${top}px`;
+    }
+
+    function closeTaskMenu() {
+        taskMenu.hidden = true;
+        menuCard = null;
+    }
+
+    async function menuMove(direction) {
+        if (!menuCard) return;
+        const card = menuCard;
+        const list = card.closest('.task-list');
+        const oldPrev = card.previousElementSibling;
+        const oldNext = card.nextElementSibling;
+
+        if (direction === 'up' && oldPrev) {
+            list.insertBefore(card, oldPrev);
+        } else if (direction === 'down' && oldNext) {
+            list.insertBefore(card, oldNext.nextElementSibling);
+        } else {
+            return;
+        }
+
+        closeTaskMenu();
+        await persistCardMove(card, list,
+            oldPrev ? oldPrev.dataset.taskCode : null,
+            oldNext ? oldNext.dataset.taskCode : null
+        );
+        updateCounts();
+        updateColumnHeights();
+    }
+
+    async function menuMoveToColumn(colCode) {
+        if (!menuCard || !colCode) return;
+        const card = menuCard;
+        const sourceList = card.closest('.task-list');
+        if (sourceList.dataset.taskListCode === colCode) return;
+        const targetList = board.querySelector(`.task-list[data-task-list-code="${colCode}"]`);
+        if (!targetList) return;
+
+        const oldPrev = card.previousElementSibling;
+        const oldNext = card.nextElementSibling;
+        targetList.appendChild(card);
+
+        closeTaskMenu();
+        await persistCardMove(card, targetList,
+            oldPrev ? oldPrev.dataset.taskCode : null,
+            oldNext ? oldNext.dataset.taskCode : null
+        );
+        updateCounts();
+        updateColumnHeights();
+    }
+
+    taskMenuUp.addEventListener('click', () => menuMove('up'));
+    taskMenuDown.addEventListener('click', () => menuMove('down'));
+    taskMenuColumn.addEventListener('change', (e) => menuMoveToColumn(e.target.value));
+
+    document.addEventListener('click', (e) => {
+        if (!taskMenu.contains(e.target)) {
+            closeTaskMenu();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeTaskMenu();
+        }
+    });
+    board.addEventListener('scroll', closeTaskMenu);
+    window.addEventListener('resize', closeTaskMenu);
+
+    const selectorCurrentBoard = document.getElementById("slct-current-board");
+    selectorCurrentBoard.addEventListener("change", select_current_board);
+
+    function select_current_board(event) {
+        const kanban_url = "{{ url_for('kanban') }}";
+        if (!event.target.value) {
+          window.location.href = kanban_url;
+          return;
+        }
+        const board_query = `${kanban_url}?board=${event.target.value}`;
+        window.location.href = board_query;
+    }
+
     // Initial setup & Window resize listener
-    window.addEventListener('load', updateColumnHeights);
+    window.addEventListener('load', () => {
+        updateColumnHeights();
+        updateCounts();
+    });
     window.addEventListener('resize', updateColumnHeights);
-
-
-
 </script>
 {% endblock %}

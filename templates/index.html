@@ -1,6 +1,6 @@
 
 {% extends "base.html" %}
-{% block title %}TaskMaster{% endblock %}
+{% block title %}TaskMaster (legacy board){% endblock %}
 {% block head %}
   {{ super() }}
     <meta charset="UTF-8">
@@ -218,6 +218,9 @@
     </select>
     <form action="/boards/">
         <input type="submit" value="all boards"/>
+    </form>
+    <form action="/kanban/">
+        <input type="submit" value="open new board"/>
     </form>
 </div>
 <div class="kanban-board">

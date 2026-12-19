@@ -17,7 +17,19 @@
         {% endif %}
         <small class="text-danger" id="board-exists-alert"></small>
     </div>
-    
+
+    <!-- Task prefix Field -->
+    <div class="mb-3">
+        {{ form.prefix.label(class="form-label fw-semibold") }}
+        {{ form.prefix(class="form-control form-control-lg", placeholder="e.g. TM") }}
+        {% if form.prefix.errors %}
+            {% for error in form.prefix.errors %}
+                <small class="text-danger">{{ error }}</small>
+            {% endfor %}
+        {% endif %}
+        <div class="form-text">New tasks created on this board get codes with this prefix (default: TM).</div>
+    </div>
+
     <!-- Submit Button -->
     <div class="d-grid">
         {{ form.submit(class="btn btn-primary btn-lg rounded-pill shadow-sm") }}

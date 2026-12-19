@@ -1,41 +1,250 @@
 {% extends "base.html" %}
-{% block title %}boards{% endblock %}
+{% block title %}Boards{% endblock %}
 {% block head %}
+<title>{{ self.title() }} · TaskMaster</title>
 <style>
-    table, th, td {
-    border: 1px solid;
-    padding: 7px;
+    .boards-page {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+    }
+
+    .boards-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+
+    .boards-header h1 {
+        font-size: 1.6rem;
+        margin: 0;
+    }
+
+    .boards-header .boards-subtitle {
+        opacity: 0.6;
+        font-size: 0.9rem;
+        margin-top: 0.25rem;
+    }
+
+    .btn-new-board {
+        display: inline-block;
+        background: #2563eb;
+        color: #fff !important;
+        border: none;
+        padding: 9px 18px;
+        border-radius: 8px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+
+    .btn-new-board:hover {
+        background: #1d4ed8;
+    }
+
+    .board-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 1rem;
+    }
+
+    .board-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.1rem 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .board-card:hover {
+        border-color: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+
+    .board-card .board-name {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--text);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .board-card .board-name:hover {
+        color: #2563eb;
+    }
+
+    .board-card .board-id {
+        font-size: 0.8rem;
+        opacity: 0.55;
+        font-weight: 400;
+    }
+
+    .board-card-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .board-task-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 3px 12px;
+        font-size: 0.85rem;
+    }
+
+    .board-task-count strong {
+        font-size: 0.95rem;
+    }
+
+    .board-card-actions a {
+        font-size: 0.85rem;
+        color: #2563eb;
+        text-decoration: none;
+        padding: 3px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        transition: border-color 0.15s ease;
+    }
+
+    .board-card-actions a:hover {
+        border-color: #2563eb;
+    }
+
+    .boards-empty {
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+        padding: 3rem 1.5rem;
+        text-align: center;
+        opacity: 0.7;
+    }
+
+    .boards-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+        margin-top: 2rem;
+    }
+
+    .boards-pagination a,
+    .boards-pagination .page-current,
+    .boards-pagination .page-disabled {
+        min-width: 36px;
+        text-align: center;
+        padding: 7px 11px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card-bg);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.9rem;
+        box-sizing: border-box;
+    }
+
+    .boards-pagination a:hover {
+        border-color: #2563eb;
+        color: #2563eb;
+    }
+
+    .boards-pagination .page-current {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+        font-weight: 600;
+    }
+
+    .boards-pagination .page-disabled {
+        opacity: 0.4;
+    }
+
+    .boards-pagination .page-gap {
+        padding: 7px 4px;
+        opacity: 0.6;
     }
 </style>
 {% endblock %}
 {% block content %}
-<form action="/boards/create/">
-    <input type="submit" value="create board" />
-</form>
-<h2>all boards</h2>
-<table>
-    <thead>
-        <tr>
-            <td>id</td>
-            <td>name</td>
-            <td>edit</td>
-        </tr>
-    </thead>
-    <tbody>
-    {% for board in boards %}
-        <tr>
-            <td><a href="{{url_for('board_view.board_detail', board_id=board.id)}}">#{{ board.id }}</a></td>
-            <td>{{ board.name }}</td>
-            <td><a href="/boards/{{board.id}}/edit/">edit</a></td>
-        </tr>
-    {% endfor %}
-    {% if not boards %}
-        <tr>
-        <td>no</td>
-        <td>boards</td>
-        <td>yet</td>
-    </tr>
+<div class="boards-page">
+    <div class="boards-header">
+        <div>
+            <h1>Boards</h1>
+            <div class="boards-subtitle">
+                {{ pagination.total }} {{ "board" if pagination.total == 1 else "boards" }} in total
+            </div>
+        </div>
+        <form action="/boards/create/">
+            <button type="submit" class="btn-new-board">+ New board</button>
+        </form>
+    </div>
+
+    {% if boards %}
+    <div class="board-grid">
+        {% for board in boards %}
+        <div class="board-card">
+            <a class="board-name" href="{{ url_for('board_view.board_detail', board_id=board.id) }}">
+                {{ board.name }} <span class="board-id">#{{ board.id }}</span>
+            </a>
+            <div class="board-card-meta">
+                <span class="board-task-count" title="default task prefix">
+                    {{ board.prefix or "TM" }}
+                </span>
+                <span class="board-task-count">
+                    <strong>{{ task_counts[board.id] }}</strong>
+                    {{ "task" if task_counts[board.id] == 1 else "tasks" }}
+                </span>
+                <span class="board-card-actions">
+                    <a href="/boards/{{ board.id }}/edit/">edit</a>
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="boards-empty">
+        No boards yet. Create your first board to start organizing tasks.
+    </div>
     {% endif %}
-</tbody>
-</table>
+
+    {% if pagination.pages > 1 %}
+    <nav class="boards-pagination" aria-label="boards pagination">
+        {% if pagination.has_prev %}
+        <a href="{{ url_for('board_view.boards', page=pagination.prev_num) }}">&laquo; Prev</a>
+        {% else %}
+        <span class="page-disabled">&laquo; Prev</span>
+        {% endif %}
+
+        {% for p in pagination.iter_pages() %}
+            {% if p %}
+                {% if p == pagination.page %}
+                <span class="page-current">{{ p }}</span>
+                {% else %}
+                <a href="{{ url_for('board_view.boards', page=p) }}">{{ p }}</a>
+                {% endif %}
+            {% else %}
+            <span class="page-gap">&hellip;</span>
+            {% endif %}
+        {% endfor %}
+
+        {% if pagination.has_next %}
+        <a href="{{ url_for('board_view.boards', page=pagination.next_num) }}">Next &raquo;</a>
+        {% else %}
+        <span class="page-disabled">Next &raquo;</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
 {% endblock %}

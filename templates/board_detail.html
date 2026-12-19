@@ -9,7 +9,7 @@
 </style>
 {% endblock %}
 {% block content %}
-<h1>#{{board.id}} {{board.name}}</h1>
+<h1>#{{board.id}} {{board.name}} <small class="text-body-secondary fs-6">task prefix: {{ board.prefix or "TM" }}</small></h1>
 <h4>tasks on the board</h2>
 <table>
     <thead>

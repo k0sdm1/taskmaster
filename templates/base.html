@@ -9,7 +9,7 @@
 
 <header style="display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; background: var(--bg); border-bottom: 1px solid #eee;">
     <div style="font-weight: bold; font-size: 1.5rem;">
-        <a href="/" style="text-decoration: none; color: var(--text);">TaskMaster</a>
+        <a href="{{ url_for('kanban') }}" style="text-decoration: none; color: var(--text);">TaskMaster</a>
     </div>
     <nav style="display: flex; align-items: center; gap: 1rem;">
         {% if not current_user.id %} <a href="{{ url_for('login') }}" style="text-decoration: none; color: var(--text);">Login</a> <a href="{{ url_for('register') }}" style="text-decoration: none; color: var(--text); padding: 5px 15px; border: 1px solid #333; border-radius: 5px;">Register</a> {% else %} <span style="color: #666;">Logged in as: {{ current_user.username }}</span> <a href={{ url_for('logout') }}>logout</a>{% endif %}

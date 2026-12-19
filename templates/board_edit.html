@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}edit board{% endblock %}
+
+
+{% block content %}
+    <form method="POST" action="">
+    {{ form.hidden_tag() }}
+
+    <!-- Board name Field -->
+    <div class="mb-3">
+        {{ form.name.label(class="form-label fw-semibold") }}
+        {{ form.name(class="form-control form-control-lg", placeholder="give board a name", id="form-boardname-field") }}
+        {% if form.name.errors %}
+            {% for error in form.name.errors %}
+                <small class="text-danger">{{ error }}</small>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Task prefix Field -->
+    <div class="mb-3">
+        {{ form.prefix.label(class="form-label fw-semibold") }}
+        {{ form.prefix(class="form-control form-control-lg", placeholder="e.g. TM") }}
+        {% if form.prefix.errors %}
+            {% for error in form.prefix.errors %}
+                <small class="text-danger">{{ error }}</small>
+            {% endfor %}
+        {% endif %}
+        <div class="form-text">New tasks created on this board get codes with this prefix (default: TM).</div>
+    </div>
+
+    <!-- Submit Button -->
+    <div class="d-grid">
+        {{ form.submit(class="btn btn-primary btn-lg rounded-pill shadow-sm") }}
+    </div>
+
+</form>
+
+{% endblock %}

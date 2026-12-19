@@ -8,6 +8,7 @@ from flask_login import LoginManager, login_required, login_user, logout_user
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 
 from decorators.user import admin_required
 from forms.boards import BoardCreateForm
@@ -73,7 +74,7 @@ def login():
             # if not url_has_allowed_host_and_scheme(next, request.host):
             #     return flask.abort(400)
 
-            return redirect(next or url_for('index'))
+            return redirect(next or url_for('kanban'))
     return render_template('login.html', form=form)
 
 
@@ -82,7 +83,7 @@ def login():
 def logout():
     logout_user()
     flash("Logged out", "success")
-    return redirect(url_for("index"))
+    return redirect(url_for("kanban"))
 
 
 @app.route("/register/", methods=["GET", "POST"])
@@ -141,7 +142,11 @@ def _sort_tasks(tasks):
 
 
 def get_tasks(url_params: dict) -> list[Task]:
-    query = select(Task).order_by(Task.position)
+    query = (
+        select(Task)
+        .options(joinedload(Task.created_by), joinedload(Task.board))
+        .order_by(Task.position)
+    )
     board = url_params.get("board", None)
     if board is not None and board:
         print(board, type(board))
@@ -173,6 +178,7 @@ def _set_task_new_position(task: Task, task_above: int | None, task_below: int |
 
 @app.route("/")
 def index():
+    # Legacy board. The main board lives at /kanban/.
     print(request.args)
     context = {}
     tasks = get_tasks(request.args)
@@ -197,14 +203,15 @@ def index():
 
 @app.route("/kanban/")
 def kanban():
+    # Main board
     context = {}
-    tasks = list(Task.query.all())
-    for task in tasks:
-        print(task, task.position_before, task.position_after)
+    tasks = get_tasks(request.args)
+    boards = Board.query.all()
+    current_board = request.args.get("board")
+    context["current_board"] = int(current_board) if current_board is not None else ""
     context["tasks"] = tasks
     context["columns"] = [('backlog', 'Buglog'), ('in-progress', 'In Progress'), ('review', 'Review'), ('done', 'Done'), ('holy-shit', 'Holy Shit!')]
-    # user_tasks = Task.query.filter(User.id==1).all()
-    # print(user_tasks)
+    context["boards"] = boards
     return render_template("kanban.html", context=context)
 
 

@@ -1,26 +1,234 @@
 {% extends "base.html" %}
-{% block title %}{{task.code}}{% endblock %}
+{% block title %}{{ task.code }} — {{ task.name }}{% endblock %}
 
+{% block head %}
+    <style>
+        .task-detail-page {
+            --accent: #2563eb;
+            --accent-soft: rgba(37, 99, 235, 0.12);
+            --muted: #64748b;
+        }
+
+        [data-theme="dark"] .task-detail-page {
+            --accent: #5c9eff;
+            --accent-soft: rgba(92, 158, 255, 0.12);
+            --muted: #aaaaaa;
+        }
+
+        .task-detail-wrap {
+            max-width: 760px;
+            margin: 2.5rem auto;
+            padding: 0 1rem;
+        }
+
+        .task-detail-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+        }
+
+        .task-detail-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .task-detail-back {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 0.875rem;
+        }
+
+        .task-detail-back:hover {
+            color: var(--accent);
+        }
+
+        .task-detail-edit {
+            display: inline-block;
+            background: var(--accent);
+            color: #fff;
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 8px 18px;
+            border-radius: 8px;
+            transition: filter 0.15s ease;
+        }
+
+        .task-detail-edit:hover {
+            filter: brightness(1.1);
+            color: #fff;
+        }
+
+        .task-detail-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.5rem;
+        }
+
+        .task-detail-code {
+            display: inline-block;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--accent);
+            background: var(--accent-soft);
+            padding: 4px 10px;
+            border-radius: 6px;
+        }
+
+        .task-detail-status {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        .task-detail-status[data-status="backlog"] { color: #64748b; }
+        .task-detail-status[data-status="in-progress"] { color: #2563eb; border-color: #2563eb; }
+        .task-detail-status[data-status="review"] { color: #d97706; border-color: #d97706; }
+        .task-detail-status[data-status="done"] { color: #16a34a; border-color: #16a34a; }
+        .task-detail-status[data-status="holy-shit"] { color: #dc2626; border-color: #dc2626; }
+
+        .task-detail-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            line-height: 1.3;
+            margin: 0 0 1.5rem 0;
+            color: var(--text);
+        }
+
+        .task-detail-meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            padding: 1.25rem 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .task-detail-meta dt {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin-bottom: 0.25rem;
+        }
+
+        .task-detail-meta dd {
+            margin: 0;
+            font-size: 0.9375rem;
+            color: var(--text);
+            overflow-wrap: anywhere;
+        }
+
+        .task-detail-meta a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .task-detail-meta a:hover {
+            text-decoration: underline;
+        }
+
+        .task-detail-unassigned {
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        .task-detail-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--muted);
+            margin: 0 0 0.5rem 0;
+        }
+
+        .task-detail-description {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            color: var(--text);
+            margin: 0;
+        }
+
+        .task-detail-description-empty {
+            color: var(--muted);
+            font-style: italic;
+        }
+    </style>
+{% endblock %}
 
 {% block content %}
+{% set status_names = {'backlog': 'Buglog', 'in-progress': 'In Progress', 'review': 'Review', 'done': 'Done', 'holy-shit': 'Holy Shit!'} %}
+<div class="task-detail-page">
+    <div class="task-detail-wrap">
+        <div class="task-detail-card">
+            <div class="task-detail-toolbar">
+                {% if task.board_id %}
+                    <a class="task-detail-back" href="{{ url_for('board_view.board_detail', board_id=task.board_id) }}">&larr; back to {{ task.board.name }}</a>
+                {% else %}
+                    <a class="task-detail-back" href="{{ url_for('kanban') }}">&larr; back to board</a>
+                {% endif %}
+                <a class="task-detail-edit" href="{{ url_for('task_view.task_edit', task_code=task.code) }}">Edit task</a>
+            </div>
 
-  <div>
-    <a href="{{url_for('task_view.task_edit', task_code=task.code)}}">edit task</a>
-  </div>
+            <div class="task-detail-header">
+                <span class="task-detail-code">{{ task.code }}</span>
+                <span class="task-detail-status" data-status="{{ task.status }}">{{ status_names.get(task.status, task.status) }}</span>
+            </div>
 
-  <div>
-      <h1>
-      Task #{{ task.code }}
-    </h1>
-    <label for="">description:</label>
-    <p>
-      {{ task.description }}
-    </p>
-    
-    <p id="p-board">
-      <label for="p-board">board: </label> {% if task.board_id %}<a href="{{url_for('board_view.board_detail', board_id=task.board_id)}}">{{ task.board.name }}</a>{% else %}no board assigned{% endif %}
-      
-    </p>
-  </div>
+            <h1 class="task-detail-title">{{ task.name }}</h1>
 
+            <dl class="task-detail-meta">
+                <div>
+                    <dt>Board</dt>
+                    <dd>
+                        {% if task.board_id %}
+                            <a href="{{ url_for('board_view.board_detail', board_id=task.board_id) }}">{{ task.board.name }}</a>
+                        {% else %}
+                            <span class="task-detail-unassigned">no board assigned</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Created by</dt>
+                    <dd>{{ task.created_by.username if task.created_by else 'unknown' }}</dd>
+                </div>
+                <div>
+                    <dt>Assigned to</dt>
+                    <dd>
+                        {% if task.assigned_to %}
+                            {{ task.assigned_to.username }}
+                        {% else %}
+                            <span class="task-detail-unassigned">unassigned</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Status</dt>
+                    <dd>{{ status_names.get(task.status, task.status) }}</dd>
+                </div>
+            </dl>
+
+            <h2 class="task-detail-section-title">Description</h2>
+            {% if task.description %}
+                <p class="task-detail-description">{{ task.description }}</p>
+            {% else %}
+                <p class="task-detail-description task-detail-description-empty">No description provided.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
 {% endblock %}

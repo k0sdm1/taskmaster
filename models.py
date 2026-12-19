@@ -80,6 +80,7 @@ class Board(db.Model):
     __tablename__ = "boards"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(unique=True)
+    prefix: Mapped[str | None] = mapped_column(nullable=True)
     tasks: Mapped[list["Task"]] = relationship(
         back_populates="board",
         foreign_keys="Task.board_id"
